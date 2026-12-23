@@ -16,8 +16,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 import aggrega
 
 
+def segreto(nome):
+    """Valore di una variabile d'ambiente, tollerando spazi, virgolette o il prefisso "URL=" / "TOKEN=" incollati per errore."""
+    v = os.environ[nome].strip().strip('"\'')
+    return re.sub(r"^(DRIVE_)?(URL|TOKEN)\s*=\s*", "", v).strip().strip('"\'')
+
+
 def api(**p):
-    r = requests.get(os.environ["DRIVE_URL"], params={"token": os.environ["DRIVE_TOKEN"], **p}, timeout=300)
+    r = requests.get(segreto("DRIVE_URL"), params={"token": segreto("DRIVE_TOKEN"), **p}, timeout=300)
     r.raise_for_status(); return r
 
 
