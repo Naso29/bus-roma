@@ -161,7 +161,7 @@ function App() {
   const Municipi = ({ id }) => html`<select id=${id} class="nav" aria-label="Scegli un municipio" value="" onChange=${(e) => e.target.value && apriMun(+e.target.value)}><option value="">Scegli un municipio</option>${ROM.slice(1).map((r, i) => html`<option value=${i + 1}>Municipio ${r}</option>`)}</select>`;
   return html`<div class=${"pagina" + (via ? " con-scheda" : "")}>
     <div class="mapbox"><${MappaLinee} lenti=${lenti} fuoco=${fuoco} contorno=${munAperto} spenta=${!!via && !l} scelta=${l} scegli=${scegli} visibili=${vis} vista=${(intro ? 0 : 1) + (largo ? 2 : 0) + (via ? 4 : 0)} margini=${via ? { top: largo ? 30 : 50 } : largo ? { left: 300 } : { top: 170, bottom: 30 }}/>
-      <div class="insegna"><div class="banda"><a href="#/" onClick=${(e) => { e.preventDefault(); vai(null); }}>Linea per linea</a><small>Giovanni Forti - Una città delle persone</small></div>
+      <div class="insegna"><div class="banda"><a href="#/" onClick=${(e) => { e.preventDefault(); vai(null); }}>Ci vado con i mezzi</a><small>Giovanni Forti - Una città delle persone</small></div>
         <div class="dentro"><${CercaLinea} scegli=${scegli} id="cerca-mappa" breve/>
         <div class="navi"><${Municipi} id="mun-mappa"/><button class="bot" onClick=${() => apriPref(null)}>Dove serve una preferenziale</button></div>
         ${!largo && !via && html`<button class="testo apri" aria-expanded=${leg} onClick=${() => setLeg(!leg)}>${leg ? "Chiudi la legenda" : "Legenda: cosa vogliono dire i colori"}</button>`}
@@ -170,7 +170,7 @@ function App() {
     ${l && html`<${Scheda} key=${l} l=${l} chiudi=${() => vai(null)} scegli=${scegli} segna=${segna}/>`}
     ${via?.t === "mun" && html`<${Municipio} key=${"m" + via.id} m=${via.id} apriLinea=${scegli} apriPref=${apriPref} segna=${segna} chiudi=${() => vai(null)}/>`}
     ${via?.t === "pref" && html`<${Preferenziali} mun=${via.id} cambiaMun=${apriPref} apriLinea=${scegli} apriMun=${apriMun} segna=${segna} chiudi=${() => vai(null)}/>`}
-    ${intro && html`<div class="velo"><div class="dialogo giallo" role="dialog" aria-modal="true" aria-labelledby="t-intro"><div class="banda"><b>Linea per linea</b><small>Giovanni Forti - Una città delle persone</small></div>
+    ${intro && html`<div class="velo"><div class="dialogo giallo" role="dialog" aria-modal="true" aria-labelledby="t-intro"><div class="banda"><b>Ci vado con i mezzi</b><small>Giovanni Forti - Una città delle persone</small></div>
       <h1 id="t-intro">Analizza la tua linea</h1><${CercaLinea} scegli=${scegli} id="cerca-intro" auto=${largo}/>
       <h2 class="voce">Guarda il tuo municipio</h2><div class="romani">${ROM.slice(1).map((r, i) => html`<button onClick=${() => apriMun(i + 1)} aria-label=${"Municipio " + r}>${r}</button>`)}</div>
       <h2 class="voce">Tutta la città</h2><div class="due"><button class="bot grande" onClick=${() => apriPref(null)}>Dove serve una preferenziale</button><button class="bot grande chiaro" onClick=${() => setIntro(false)}>Esplora la mappa</button></div></div></div>`}
