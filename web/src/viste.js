@@ -1,0 +1,63 @@
+// Le due viste oltre la linea: graduatoria delle strade per le preferenziali e scheda del municipio.
+import { html, useState, useEffect, useDati } from "./h.js";
+import { rif, json, fmt, strade, interroga, ROM, ordLinee, dataLunga, piu } from "./dati.js";
+
+const capo = (l) => Object.values(rif.linee[l]?.capolinea || {}).join(" – ");
+const Targa = ({ l, apri }) => html`<button class=${"targa" + (l[0] === "n" ? " notte" : "")} onClick=${() => apri(l)} aria-label=${"Linea " + l}>${l}</button>`;
+const ore = (x) => x >= 10 ? fmt(x, 0) : fmt(x, 1);
+
+/** Elenco delle strade. mun: solo quel municipio. quante: righe mostrate prima di "tutte". */
+export function Strade({ mun, apriLinea, segna, quante = 12, titolo }) {
+  const R = useDati(() => strade(mun), [mun]), [sel, setSel] = useState(null), [tutte, setT] = useState(false);
+  const vie = R.d?.vie || [], vis = tutte ? vie.slice(0, 60) : vie.slice(0, quante), scelta = vie.find((v) => v.via === sel);
+  useEffect(() => { if (!R.d) return; segna(scelta ? scelta.tratti : vie.slice(0, quante).flatMap((v) => v.tratti), scelta ? scelta.tratti : null); }, [R.d, sel]);
+  useEffect(() => () => segna([], null), []);
+  if (!R.d) return html`<div class="attesa">${R.carica ? "Carico le strade…" : "Dati non disponibili."}</div>`;
+  if (!vie.length) return html`<p class="nota">Qui non risultano strade con più di una corsia in cui i bus perdano tempo rispetto alla sera.</p>`;
+  const max = vie[0].ore, dieci = vie.slice(0, 10).reduce((x, y) => x + y.ore, 0);
+  return html`${titolo}
+    <p class="grande">Tra le 7 e le 20 di un giorno feriale i bus perdono nel traffico <strong>${fmt(R.d.totale, 0)} ore</strong> su strade che hanno più di una corsia e nessuna preferenziale.${vie.length > 12 ? ` Le prime dieci strade ne valgono il ${Math.round(100 * dieci / R.d.totale)}%.` : ""}</p>
+    <table class="fasce lenti strade"><thead><tr><th>Strada</th><th>Ore perse al giorno</th><th>Bus al giorno</th></tr></thead><tbody>${vis.map((v, i) => html`<tr class=${v.via === sel ? "on" : ""} onClick=${() => setSel(v.via === sel ? null : v.via)}>
+      <td><span class="fn"><button class="via" aria-expanded=${v.via === sel}>${i + 1}. ${v.via}</button></span><span class="bin"><u style=${{ width: 100 * v.ore / max + "%" }}></u></span>
+        ${v.via === sel && html`<div class="dett" onClick=${(e) => e.stopPropagation()}><p>${!mun && v.mun.size ? `${v.mun.size === 1 ? "Nel municipio" : "Nei municipi"} ${[...v.mun].sort((a, b) => a - b).map((m) => ROM[m]).join(", ")}. ` : ""}Ci passano:</p><div class="righe">${[...v.linee].filter((l) => l[0] !== "n").sort(ordLinee).map((l) => html`<${Targa} l=${l} apri=${apriLinea}/>`)}</div></div>`}</td>
+      <td>${ore(v.ore)}</td><td>${fmt(Math.round(v.bus / 10) * 10, 0)}</td></tr>`)}</tbody></table>
+    ${vie.length > quante && html`<button class="testo" onClick=${() => setT(!tutte)}>${tutte ? "Mostra meno strade" : `Mostra altre strade (${Math.min(60, vie.length) - quante})`}</button>`}
+    <p class="nota">Tocca una strada per vederla sulla mappa. Tempo perso: differenza con la sera, fermate escluse. Fonte sul numero di corsie: OpenStreetMap. Media di ${R.d.giorni === 1 ? "un giorno feriale" : R.d.giorni + " giorni feriali"}.</p>`;
+}
+
+export function Preferenziali({ mun, cambiaMun, apriLinea, apriMun, segna, chiudi }) {
+  return html`<aside class="scheda" aria-label="Dove serve una preferenziale">
+    <header class="palina"><div><h1>Dove serve una preferenziale</h1><p>${mun ? "Municipio " + ROM[mun] : "Tutta Roma"}</p></div><button class="chiudi" aria-label="Chiudi" onClick=${chiudi}>×</button></header>
+    <div class="altra"><select id="pref-mun" aria-label="Municipio" value=${mun || ""} onChange=${(e) => cambiaMun(+e.target.value || null)}><option value="">Tutta Roma</option>${ROM.slice(1).map((r, i) => html`<option value=${i + 1}>Municipio ${r}</option>`)}</select></div>
+    <${Strade} key=${mun || 0} mun=${mun} apriLinea=${apriLinea} segna=${segna} quante=${15}/>
+    ${mun && html`<p class="nota"><button class="testo" onClick=${() => apriMun(mun)}>Apri la scheda del Municipio ${ROM[mun]}</button></p>`}
+  </aside>`;
+}
+
+export function Municipio({ m, apriLinea, apriPref, segna, chiudi }) {
+  const ult = rif.giorni[rif.giorni.length - 1], stat = useDati(() => json("rif/municipi.json"), []);
+  const [per, setPer] = useState({ da: ult, a: ult }), k = JSON.stringify([m, per]);
+  const rapidi = [["Ieri", ult, ult], ["Ultimi 7 giorni", piu(ult, -6), ult], ["Tutto l'archivio", rif.giorni[0], ult]].map(([n, a, b]) => [n, a < rif.giorni[0] ? rif.giorni[0] : a, b]);
+  const Q = useDati(() => interroga({ ...per, tipo: "tutti", h0: 4, h1: 31, linee: [], luogo: "m" + m, gestore: null }, "linea"), [k]);
+  const S = stat.d?.[m], giorno = Q.d ? Q.d.chiavi.filter((l) => l[0] !== "n").reduce((t, l) => { const o = Q.d.get(l); return o ? { ps: t.ps + o.ps, pv: t.pv + o.pv } : t; }, { ps: 0, pv: 0 }) : null, pct = giorno?.ps ? Math.round(100 * giorno.pv / giorno.ps) : null;
+  const posto = (c) => stat.d ? 1 + Object.values(stat.d).filter((x) => x[c] / x.pop > S[c] / S.pop).length : null;
+  const linee = Object.keys(rif.linee).filter((l) => (rif.linee[l].mun || {})[m] >= 50).sort((a, b) => (a[0] === "n") - (b[0] === "n") || rif.linee[b].mun[m] - rif.linee[a].mun[m]);
+  const [tutte, setT] = useState(false), vis = tutte ? linee : linee.slice(0, 12), maxPop = Math.max(1, ...linee.map((l) => rif.linee[l].mun[m]));
+  const quando = per.da === per.a ? dataLunga(per.da) : `dal ${dataLunga(per.da)} al ${dataLunga(per.a)}`;
+  return html`<aside class="scheda" aria-label=${"Municipio " + ROM[m]}>
+    <header class="palina"><b class="num">${ROM[m]}</b><div><h1>Municipio ${ROM[m]}</h1><p>${S ? fmt(S.pop, 0) + " residenti, " : ""}${linee.length} linee di bus</p></div><button class="chiudi" aria-label="Chiudi la scheda" onClick=${chiudi}>×</button></header>
+    <div class="banda esito">${pct == null ? (Q.carica ? "Carico…" : "Per questi giorni manca l'orario ufficiale") : html`<strong>${pct}%</strong><span>dei passaggi previsti alle fermate con posizione GPS trasmessa, ${quando}</span>`}</div>
+    <div class="periodi">${rapidi.map(([n, a, b]) => html`<button class=${per.da === a && per.a === b ? "on" : ""} onClick=${() => setPer({ da: a, a: b })}>${n}</button>`)}</div>
+    ${S && html`<p class="grande">Su ${fmt(S.pop, 0)} residenti, <strong>${fmt(S.vicino, 0)}</strong> abitano entro 300 metri da una fermata (${Math.round(100 * S.vicino / S.pop)}%, ${posto("vicino")}° municipio su 15) e <strong>${fmt(S.frequente, 0)}</strong> da una fermata con almeno un bus ogni 15 minuti all'ora di punta (${Math.round(100 * S.frequente / S.pop)}%, ${posto("frequente")}° su 15).</p>
+    <div class="pila" role="img" aria-label="Residenti per distanza dalla fermata"><i style=${{ width: 100 * S.frequente / S.pop + "%", background: "#8a1538" }}></i><i style=${{ width: 100 * (S.vicino - S.frequente) / S.pop + "%", background: "#c56f84" }}></i><i style=${{ width: 100 * (S.pop - S.vicino) / S.pop + "%", background: "#c9cccd" }}></i></div>
+    <ul class="voci"><li><i style=${{ background: "#8a1538" }}></i><span>Fermata con un bus ogni 15 minuti o meno</span><b>${fmt(S.frequente, 0)}</b></li><li><i style=${{ background: "#c56f84" }}></i><span>Solo fermate con meno bus</span><b>${fmt(S.vicino - S.frequente, 0)}</b></li><li><i style=${{ background: "#c9cccd" }}></i><span>Nessuna fermata entro 300 metri</span><b>${fmt(S.pop - S.vicino, 0)}</b></li></ul>`}
+
+    <h2>Dove serve una preferenziale</h2>
+    <${Strade} key=${m} mun=${m} apriLinea=${apriLinea} segna=${segna} quante=${6}/>
+
+    <h2>Le linee del municipio</h2>
+    <table class="fasce lenti"><thead><tr><th>Linea</th><th>Residenti serviti</th><th>Passaggi con GPS</th></tr></thead><tbody>${vis.map((l) => { const o = Q.d?.get(l); return html`<tr><td><span class="fn riga-l"><${Targa} l=${l} apri=${apriLinea}/><span>${capo(l)}</span></span><span class="bin"><u style=${{ width: 100 * rif.linee[l].mun[m] / maxPop + "%" }}></u></span></td><td>${fmt(Math.round(rif.linee[l].mun[m] / 10) * 10, 0)}</td><td>${o && o.ps >= 20 && l[0] !== "n" ? Math.round(100 * o.pv / o.ps) + "%" : "–"}</td></tr>`; })}</tbody></table>
+    ${linee.length > 12 && html`<button class="testo" onClick=${() => setT(!tutte)}>${tutte ? "Mostra meno linee" : `Mostra tutte le ${linee.length} linee`}</button>`}
+    <p class="nota">Residenti ISTAT 2021 del municipio entro 300 metri in linea d'aria dalle fermate della linea. Passaggi alle fermate del municipio, linee notturne escluse.</p>
+  </aside>`;
+}

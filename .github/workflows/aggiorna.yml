@@ -1,0 +1,41 @@
+name: Aggiorna i dati e pubblica il sito
+on:
+  schedule:
+    - cron: "40 5 * * *"   # ogni mattina, dopo la copia notturna dell'archivio su Drive
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [web/**, pipeline/**]
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: sito, cancel-in-progress: false }
+jobs:
+  dati:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r pipeline/requirements.txt
+      - name: Elabora i giorni nuovi
+        env: { DRIVE_URL: "${{ secrets.DRIVE_URL }}", DRIVE_TOKEN: "${{ secrets.DRIVE_TOKEN }}" }
+        run: python pipeline/aggiorna.py --out public/dati
+      - name: Salva i dati nel repository
+        run: |
+          git config user.name "aggiornamento automatico"; git config user.email "actions@users.noreply.github.com"
+          git add public/dati && (git diff --cached --quiet || git commit -m "Dati aggiornati al $(date +%F)") && git push
+  # La pubblicazione su GitHub Pages parte solo quando la variabile PUBBLICA del repository vale "si".
+  sito:
+    needs: dati
+    if: vars.PUBBLICA == 'si'
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.pub.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd web && npm ci && node build.mjs ../dist && cp -r ../public/dati ../dist/
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: pub
+        uses: actions/deploy-pages@v4

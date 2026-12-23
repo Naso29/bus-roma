@@ -1,0 +1,5 @@
+pandas
+pyarrow
+shapely
+numpy
+requests

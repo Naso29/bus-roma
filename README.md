@@ -1,0 +1,9 @@
+# Linea per linea
+
+Mappa di tutte le linee bus di Roma con la scheda di servizio di ciascuna, dall'archivio GTFS-Realtime.
+
+- `pipeline/aggrega.py` trasforma una giornata dell'archivio nei JSON di `public/dati` (colonne in `COLONNE`) e aggiorna il profilo delle linee (`rif/linee.json`: corse all'ora in punta e morbida, km, minuti, residenti a 300 m).
+- `pipeline/aggiorna.py` scarica da Drive i giorni nuovi (variabili `DRIVE_URL`, `DRIVE_TOKEN`) e li elabora.
+- `pipeline/geografia.py`, `pipeline/basemap.py`: una tantum, confini ISTAT e mappa di base. `geo/popolazione.npz`: residenti ISTAT 2021 su punti a 50 m.
+- `web/`: sito statico (Preact, MapLibre). `cd web && npm ci && node build.mjs ../dist && cp -r ../public/dati ../dist/`.
+- `.github/workflows/aggiorna.yml`: ogni mattina elabora i giorni nuovi e li salva nel repository (secret `DRIVE_URL`, `DRIVE_TOKEN`). La pubblicazione su GitHub Pages parte solo se la variabile `PUBBLICA` del repository vale `si`.
