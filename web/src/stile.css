@@ -157,3 +157,8 @@ h3.tit3{font-size:14px;font-weight:600;margin-top:18px;margin-bottom:6px}
 @media(min-width:700px){.fasce.strade th{white-space:nowrap}}
 .scheda>.ore.basse{margin-bottom:34px}
 .fasce.strade tr.on td{vertical-align:top}.fasce.strade tr.on td+td{padding-top:26px}
+
+/* --- schermata di accesso dell'anteprima --- */
+.velo.porta{background:#e9ecec}.porta .dialogo.giallo{width:min(420px,100%)}.porta p{font-size:16px;margin:10px 0 16px}.porta label{display:block;font-size:14px;font-weight:650;margin-bottom:4px}
+.porta input{font:inherit;font-size:18px;width:100%;height:50px;border:2px solid #111;border-radius:0;padding:0 12px;background:#fff;color:#111}.porta input[aria-invalid=true]{border-color:#b00020}
+.porta .errore{color:#111;font-weight:650;margin:8px 0 0;font-size:15px}.porta .bot.grande{margin-top:16px;width:100%}

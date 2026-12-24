@@ -1,0 +1,5 @@
+{
+ "nota": "Impronta della password dell'anteprima (SHA-256 ripetuto 2000 volte con il sale). Per togliere la schermata di accesso basta cancellare questo file.",
+ "sale": "a4948179a19889f610a64e6c",
+ "impronta": "fc0ec9a22fc697719e864e5c9723c5bcce31f460016cc115f175c29010075e75"
+}

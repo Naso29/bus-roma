@@ -5,6 +5,7 @@ import { Pezzo, SceltaGiorni, testoGiorni } from "./filtri.js";
 import { Linee, COL } from "./grafici.js";
 import { MappaLinee } from "./mappa.js";
 import { Orario } from "./orario.js";
+import { Porta, aperta } from "./porta.js";
 
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const capo = (l) => Object.values(rif.linee[l]?.capolinea || {}).join(" – ");
@@ -143,12 +144,16 @@ function Metodo({ chiudi }) {
     <h2>Fonti</h2><p>Orari e tempo reale: <a href="https://romamobilita.it">Roma Servizi per la Mobilità</a>. Popolazione: <a href="https://www.istat.it">ISTAT</a>, basi territoriali 2021. Mappa: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> tramite <a href="https://overturemaps.org">Overture Maps</a>. Sito indipendente, non è un servizio di Roma Capitale né dei gestori.</p></div></div>`;
 }
 
-const leggi = () => { const h = location.hash; let m;
-  if ((m = h.match(/^#\/?linea\/([^?]+)/))) { const l = decodeURIComponent(m[1]); return rif.linee[l] ? { t: "linea", id: l } : null; }
-  if ((m = h.match(/^#\/?municipio\/(\d+)/)) && +m[1] >= 1 && +m[1] <= 15) return { t: "mun", id: +m[1] };
-  if ((m = h.match(/^#\/?preferenziali(?:\/(\d+))?/))) return { t: "pref", id: m[1] && +m[1] >= 1 && +m[1] <= 15 ? +m[1] : null };
+// Sul sito vero (window.SITO, scritto da build.mjs) gli indirizzi sono percorsi: /301, /municipio/15, /preferenziali.
+// Nell'anteprima restano dopo il cancelletto: #/linea/301.
+const SITO = globalThis.SITO || null;
+const leggi = () => { let p = location.hash.replace(/^#\/?/, ""), m;
+  if (!p && SITO) { p = location.pathname; try { p = decodeURIComponent(p); } catch {} p = p.replace(/^\/+|\/+$/g, ""); if (p && !p.includes("/")) p = "linea/" + p; }
+  if ((m = p.match(/^linea\/([^?/]+)/i))) { let l = m[1]; try { l = decodeURIComponent(l); } catch {} l = rif.linee[l] ? l : Object.keys(rif.linee).find((k) => k.toLowerCase() === l.toLowerCase()); return l ? { t: "linea", id: l } : null; }
+  if ((m = p.match(/^municipio\/(\d+)/i)) && +m[1] >= 1 && +m[1] <= 15) return { t: "mun", id: +m[1] };
+  if ((m = p.match(/^preferenziali(?:\/(\d+))?/i))) return { t: "pref", id: m[1] && +m[1] >= 1 && +m[1] <= 15 ? +m[1] : null };
   return null; };
-const indirizzo = (r) => !r ? "#/" : r.t === "linea" ? "#/linea/" + encodeURIComponent(r.id) : r.t === "mun" ? "#/municipio/" + r.id : "#/preferenziali" + (r.id ? "/" + r.id : "");
+const indirizzo = (r) => { const p = !r ? "" : r.t === "linea" ? encodeURIComponent(r.id) : r.t === "mun" ? "municipio/" + r.id : "preferenziali" + (r.id ? "/" + r.id : ""); return SITO ? "/" + p : "#/" + (r?.t === "linea" ? "linea/" : "") + p; };
 function App() {
   const [via, setVia] = useState(leggi), [intro, setIntro] = useState(() => !leggi()), [met, setMet] = useState(false), [lenti, setLenti] = useState([]), [fuoco, setFuoco] = useState(null), [vis, setVis] = useState([0, 1, 2, 3]);
   const l = via?.t === "linea" ? via.id : null, munAperto = via && via.t !== "linea" ? via.id : null;
@@ -176,4 +181,6 @@ function App() {
       <h2 class="voce">Tutta la città</h2><div class="due"><button class="bot grande" onClick=${() => apriPref(null)}>Dove serve una preferenziale</button><button class="bot grande chiaro" onClick=${() => setIntro(false)}>Esplora la mappa</button></div></div></div>`}
     ${met && html`<${Metodo} chiudi=${() => setMet(false)}/>`}</div>`;
 }
-avvia().then(() => (document.getElementById("app").textContent = "", render(html`<${App}/>`, document.getElementById("app")))).catch((e) => { console.error(e); document.getElementById("app").textContent = "Non riesco a caricare i dati. Ricarica la pagina tra poco."; });
+const app = document.getElementById("app");
+const entra = () => avvia().then(() => (app.textContent = "", render(html`<${App}/>`, app))).catch((e) => { console.error(e); app.textContent = "Non riesco a caricare i dati. Ricarica la pagina tra poco."; });
+if (SITO?.impronta && !aperta(SITO)) { app.textContent = ""; render(html`<${Porta} sito=${SITO} entra=${() => { render(null, app); app.textContent = "Carico i dati dei bus…"; entra(); }}/>`, app); } else entra();
