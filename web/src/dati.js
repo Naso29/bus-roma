@@ -127,7 +127,7 @@ export const nomeLuogo = (l) => !l ? "tutta Roma" : l[0] === "m" ? rif.mun[l.sli
 /** Somme per chiave. dim e serie sono nomi di DIM (serie facoltativa). Ritorna {chiavi, serie, get(k,s), tot} */
 export async function interroga(F, dim, serie) {
   const giorni = giorniDi(F), dims = [dim, serie].filter(Boolean);
-  const tipo = dims.includes("fermata") ? "fermate" : F.luogo || dims.includes("zona") || dims.includes("municipio") ? "zone" : "linee";
+  const tipo = F.fermata || dims.includes("fermata") ? "fermate" : F.luogo || dims.includes("zona") || dims.includes("municipio") ? "zone" : "linee";
   const zone = luogoZone(F.luogo), lin = F.linee.length ? new Set(F.linee) : null;
   const cc = await Promise.all(giorni.map((g) => cubo(g, tipo)));
   const M = new Map(), nuovo = () => { const o = { gg: 0, _g: -1, wrS: 0, trS: 0 }; for (const s of SOMME) o[s] = 0; return o; };
@@ -157,6 +157,7 @@ export async function interroga(F, dim, serie) {
       if (!okL[c.l[i]]) continue;
       if (c.h && (c.h[i] < F.h0 || c.h[i] >= F.h1)) continue;
       if (zone && !(c.z ? zone.has(c.z[i]) : zone.has(rif.fermate[c.stop[i]]?.[3]))) continue;
+      if (F.fermata && c.stop[i] !== F.fermata) continue;
       const a = k1(i), b = k2(i);
       let m = M.get(b); if (!m) M.set(b, m = new Map());
       let o = m.get(a); if (!o) m.set(a, o = nuovo());
@@ -232,3 +233,9 @@ export async function strade(mun) {
   }
   return { vie: [...vie.values()].sort((x, y) => y.ore - x.ore), totale, giorni: gg.length };
 }
+
+/** Fermata -> [{l, d, ultima}] delle linee che ci passano (ultima: è il capolinea di arrivo). Da rif/percorsi.json, una volta sola. */
+let _perFermata;
+export const lineePerFermata = () => (_perFermata ??= json("rif/percorsi.json").then((p) => { const m = new Map();
+  for (const [l, dd] of Object.entries(p)) for (const [d, ss] of Object.entries(dd)) ss.forEach((s, i) => { let a = m.get(s); if (!a) m.set(s, a = []); const x = a.find((y) => y.l === l && y.d === d); if (x) x.ultima = false; else a.push({ l, d, ultima: i === ss.length - 1 }); });
+  return m; }));

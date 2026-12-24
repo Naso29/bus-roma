@@ -1,6 +1,6 @@
 // Le due viste oltre la linea: graduatoria delle strade per le preferenziali e scheda del municipio.
 import { html, useState, useEffect, useDati } from "./h.js";
-import { rif, json, fmt, strade, interroga, ROM, ordLinee, dataLunga, piu } from "./dati.js";
+import { rif, json, fmt, strade, interroga, ROM, ordLinee, dataLunga, piu, lineePerFermata, munFermata } from "./dati.js";
 
 const capo = (l) => Object.values(rif.linee[l]?.capolinea || {}).join(" – ");
 const Targa = ({ l, apri }) => html`<button class=${"targa" + (l[0] === "n" ? " notte" : "")} onClick=${() => apri(l)} aria-label=${"Linea " + l}>${l}</button>`;
@@ -59,5 +59,23 @@ export function Municipio({ m, apriLinea, apriPref, segna, chiudi }) {
     <table class="fasce lenti"><thead><tr><th>Linea</th><th>Residenti serviti</th><th>Passaggi con GPS</th></tr></thead><tbody>${vis.map((l) => { const o = Q.d?.get(l); return html`<tr><td><span class="fn riga-l"><${Targa} l=${l} apri=${apriLinea}/><span>${capo(l)}</span></span><span class="bin"><u style=${{ width: 100 * rif.linee[l].mun[m] / maxPop + "%" }}></u></span></td><td>${fmt(Math.round(rif.linee[l].mun[m] / 10) * 10, 0)}</td><td>${o && o.ps >= 20 && l[0] !== "n" ? Math.round(100 * o.pv / o.ps) + "%" : "–"}</td></tr>`; })}</tbody></table>
     ${linee.length > 12 && html`<button class="testo" onClick=${() => setT(!tutte)}>${tutte ? "Mostra meno linee" : `Mostra tutte le ${linee.length} linee`}</button>`}
     <p class="nota">Residenti ISTAT 2021 del municipio entro 300 metri in linea d'aria dalle fermate della linea. Passaggi alle fermate del municipio, linee notturne escluse.</p>
+  </aside>`;
+}
+
+/** Scheda di una fermata: le linee che ci passano, con i passaggi dell'ultimo giorno in archivio. */
+export function Fermata({ id, apri, chiudi }) {
+  const f = rif.fermate[id], mun = munFermata(id);
+  // ultimo giorno completo: quello più recente non ha ancora le corse della tarda sera
+  const ult = [...rif.giorni].reverse().find((g) => rif.meta[g].chiuso && rif.meta[g].orario) || rif.giorni[rif.giorni.length - 1];
+  const L = useDati(() => lineePerFermata().then((m) => m.get(id) || []), [id]);
+  const Q = useDati(() => interroga({ da: ult, a: ult, tipo: "tutti", h0: 4, h1: 31, linee: [], luogo: null, gestore: null, fermata: id }, "linea", "dir"), [id]);
+  const righe = (L.d || []).map((x) => ({ ...x, o: Q.d?.get(x.l, +x.d) })).sort((a, b) => (b.o?.ps || 0) - (a.o?.ps || 0) || ordLinee(a.l, b.l));
+  const linee = [...new Set(righe.map((x) => x.l))], tot = righe.reduce((t, x) => t + (x.o?.ps || 0), 0);
+  return html`<aside class="scheda" aria-label=${"Fermata " + f[0]}>
+    <header class="palina"><div><h1>${f[0]}</h1><p>Fermata n. ${id}${mun ? ", Municipio " + ROM[mun] : ""}</p></div><button class="chiudi" aria-label="Chiudi la scheda" onClick=${chiudi}>×</button></header>
+    ${!L.d ? html`<div class="attesa">${L.carica ? "Carico le linee…" : "Dati non disponibili."}</div>` : !righe.length ? html`<p class="grande">Nell'orario in vigore da questa fermata non passa nessuna linea.</p>` : html`
+    <p class="grande">Qui ${linee.length === 1 ? "passa" : "passano"} <strong>${linee.length === 1 ? "una linea" : linee.length + " linee"}</strong>${tot ? html`: ${dataLunga(ult)} l'orario prevedeva <strong>${fmt(tot, 0)}</strong> passaggi` : ""}.</p>
+    <table class="fasce lenti"><thead><tr><th>Linea</th><th>Passaggi previsti</th><th>Con GPS</th></tr></thead><tbody>${righe.map((x) => html`<tr><td><span class="fn riga-l"><${Targa} l=${x.l} apri=${apri}/><span>${x.ultima ? "capolinea di arrivo" : "verso " + (rif.linee[x.l]?.capolinea?.[x.d] || "")}</span></span></td><td>${x.o?.ps ? fmt(x.o.ps, 0) : "–"}</td><td>${x.o && x.o.ps >= 10 && x.l[0] !== "n" ? Math.round(100 * x.o.pv / x.o.ps) + "%" : "–"}</td></tr>`)}</tbody></table>
+    <p class="nota">Tocca una linea per aprire la sua scheda. Con GPS: passaggi in cui il bus ha trasmesso la posizione.</p>`}
   </aside>`;
 }

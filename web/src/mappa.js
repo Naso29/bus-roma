@@ -33,7 +33,7 @@ const spess = (k) => ["interpolate", ["exponential", 1.5], ["zoom"], 9, ["*", 0.
 
 /** Tutte le linee, spesse e scure secondo la loro funzione. scelta: linea evidenziata; visibili: classi accese. */
 const CENTRO = [[12.33, 41.78], [12.68, 42.02]];   // dentro e attorno al raccordo: dove stanno quasi tutte le linee
-export function MappaLinee({ scelta, scegli, visibili, margini, lenti = [], vista = 0, fuoco = null, contorno = null, spenta = false }) {
+export function MappaLinee({ scelta, scegli, visibili, margini, lenti = [], vista = 0, fuoco = null, contorno = null, spenta = false, punto = null }) {
   const div = useRef(), st = useRef({}), [pronta, setP] = useState(false), [err, setErr] = useState(null);
   st.current.scegli = scegli; st.current.margini = margini;
   useEffect(() => {
@@ -47,7 +47,7 @@ export function MappaLinee({ scelta, scegli, visibili, margini, lenti = [], vist
       const t = await json("rif/tracciati.json");
       const fs = Object.keys(t).sort(ordLinee).flatMap((l) => { const c = classeLinea(l); return Object.values(t[l]).map((g) => ({ type: "Feature", properties: { l, c, w: CLASSI[c].largh }, geometry: { type: "LineString", coordinates: g } })); });
       st.current.fs = fs;
-      m.addSource("linee", { type: "geojson", data: { type: "FeatureCollection", features: fs } }); m.addSource("ferm", { type: "geojson", data: vuota }); m.addSource("lenti", { type: "geojson", data: vuota }); m.addSource("mun", { type: "geojson", data: vuota });
+      m.addSource("linee", { type: "geojson", data: { type: "FeatureCollection", features: fs } }); m.addSource("ferm", { type: "geojson", data: vuota }); m.addSource("lenti", { type: "geojson", data: vuota }); m.addSource("punto", { type: "geojson", data: vuota }); m.addSource("mun", { type: "geojson", data: vuota });
       const lay = { "line-join": "round", "line-cap": "round", "line-sort-key": ["-", 5, ["get", "c"]] };
       m.addLayer({ id: "linee", type: "line", source: "linee", layout: lay, paint: { "line-color": colori, "line-width": spess(1), "line-opacity": 0.9 } }, "vie");
       m.addLayer({ id: "sel-b", type: "line", source: "linee", filter: ["==", ["get", "l"], ""], layout: lay, paint: { "line-color": "#ffd500", "line-width": larg(5, 9, 16) } }, "vie");
@@ -83,6 +83,9 @@ export function MappaLinee({ scelta, scegli, visibili, margini, lenti = [], vist
     const pt = (fuoco || []).flatMap((x) => x.f).map((i) => rif.fermate[i]).filter(Boolean).map((f) => [f[1], f[2]]), geo = contorno && rif.munGeo.features.find((f) => f.properties.id === contorno);
     const b = pt.length ? bordi([pt]) : geo ? bordi(geo.geometry.type === "Polygon" ? geo.geometry.coordinates : geo.geometry.coordinates.flat()) : CENTRO;
     m.fitBounds(b, { padding: { top: 30, bottom: 30, left: 20, right: 20, ...mg }, duration: pt.length || geo ? 500 : 0, maxZoom: 15 }); }, [pronta, vista, !scelta, contorno, JSON.stringify(fuoco)]);
+  useEffect(() => { if (!pronta) return; const m = st.current.m, f = punto && rif.fermate[punto];
+    if (!m.getLayer("punto")) m.addLayer({ id: "punto", type: "circle", source: "punto", paint: { "circle-radius": 9, "circle-color": "#ffd500", "circle-stroke-color": "#111111", "circle-stroke-width": 3 } });
+    m.getSource("punto").setData(f ? { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: [f[1], f[2]] }, properties: {} }] } : vuota); }, [pronta, punto]);
   useEffect(() => { if (!pronta) return; const geo = contorno && rif.munGeo.features.find((f) => f.properties.id === contorno); st.current.m.getSource("mun").setData(geo ? { type: "FeatureCollection", features: [geo] } : vuota); }, [pronta, contorno]);
   useEffect(() => { if (!pronta) return;
     // ogni tratto lento si disegna lungo il tracciato della linea, dalla prima all'ultima fermata

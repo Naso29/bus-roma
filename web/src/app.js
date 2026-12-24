@@ -1,6 +1,6 @@
 import { html, render, useState, useEffect, useMemo, useRef, useDati } from "./h.js";
-import { avvia, rif, interroga, corseDi, velocita, fmt, MISURE, CLASSI, classeLinea, FASCE, giorniDi, parziale, orePresenti, dataLunga, dataBreve, piu, settimana, NOMI_GESTORI, tipoGiorno, buchiDi, ROM } from "./dati.js";
-import { Preferenziali, Municipio } from "./viste.js";
+import { ordLinee, lineePerFermata, avvia, rif, interroga, corseDi, velocita, fmt, MISURE, CLASSI, classeLinea, FASCE, giorniDi, parziale, orePresenti, dataLunga, dataBreve, piu, settimana, NOMI_GESTORI, tipoGiorno, buchiDi, ROM } from "./dati.js";
+import { Preferenziali, Municipio, Fermata } from "./viste.js";
 import { Pezzo, SceltaGiorni, testoGiorni } from "./filtri.js";
 import { Linee, COL } from "./grafici.js";
 import { MappaLinee } from "./mappa.js";
@@ -13,16 +13,37 @@ const pc = (a, b) => b ? Math.round(100 * a / b) + "%" : "–";
 const ogni = (corseOra) => corseOra > 0 ? (60 / corseOra < 10 ? fmt(60 / corseOra, 1) : fmt(60 / corseOra, 0)) + " min" : "–";
 
 /** Casella di ricerca della linea: i suggerimenti partono dal secondo carattere. */
+// Fermate per la ricerca: nome senza accenti, preparato una volta sola.
+let _ferm; const fermateCerca = () => (_ferm ??= Object.entries(rif.fermate).map(([id, f]) => ({ id, nome: f[0], n: normF(f[0]) })));
+// I nomi delle fermate abbreviano ("P.za", "V.le", "S.") o saltano il tipo di strada: nella ricerca quelle parole non contano.
+const normF = (s) => norm(s).replace(/[.'’]/g, " ").replace(/\s+/g, " ").trim();
+const GENERICHE = new Set("via viale piazza piazzale largo lungotevere stazione corso vicolo circonvallazione di del della dei delle degli da".split(" "));
+const SANTI = new Set(["san", "santa", "santo", "sant"]), SANTO = /(^|[ /])s([ /]|$)/;
+function trovaFermate(t, idx) {
+  if (t.length < 3) return [];
+  const linee = (f) => [...new Set((idx?.get(f.id) || []).map((x) => x.l))].sort(ordLinee);
+  const con = (ff) => ff.map((f) => ({ ...f, linee: linee(f) })).filter((f) => !idx || f.linee.length);
+  if (/^\d+$/.test(t)) return con(fermateCerca().filter((f) => f.id.startsWith(t))).slice(0, 6);
+  const tt = normF(t).split(/[\s/]+/).filter(Boolean), utili = tt.filter((p) => !GENERICHE.has(p)), pp = utili.length ? utili : tt;
+  const ok = (f) => pp.every((p) => (SANTI.has(p) ? SANTO.test(f.n) || f.n.includes(p) : f.n.includes(p)));
+  // prima le fermate dove passano più linee: sono quasi sempre quelle cercate
+  return con(fermateCerca().filter(ok)).sort((a, b) => b.linee.length - a.linee.length || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0)).slice(0, 8);
+}
+/** Casella unica: numero di linea, capolinea, nome o numero di fermata. scegli riceve la linea oppure "fermata:ID". */
 function CercaLinea({ scegli, id, auto, breve }) {
   const [q, setQ] = useState(""), [i, setI] = useState(0), t = norm(q.trim()), ref = useRef();
   useEffect(() => { if (auto) ref.current?.focus(); }, []);
+  const [idx, setIdx] = useState(null); useEffect(() => { if (t.length >= 3 && !idx) lineePerFermata().then(setIdx, () => {}); }, [t.length >= 3]);
   const esatta = rif.nomiLinee.find((l) => norm(l) === t);
-  const ris = t.length < 2 ? (esatta ? [esatta] : []) : [...rif.nomiLinee.filter((l) => norm(l).startsWith(t)), ...rif.nomiLinee.filter((l) => !norm(l).startsWith(t) && (norm(l).includes(t) || (t.length > 2 && norm(capo(l)).includes(t))))].slice(0, 8);
-  const vai = (l) => { if (l) { setQ(""); scegli(l); } };
-  return html`<div class="cerca"><input id=${id} ref=${ref} type="search" inputmode="search" autocomplete="off" placeholder=${breve ? "Cerca una linea" : "Numero della linea, per esempio 913"} aria-label="Numero della linea" value=${q}
-      onInput=${(e) => { setQ(e.target.value); setI(0); }} onKeyDown=${(e) => { if (e.key === "Enter") vai(ris[i] || esatta); else if (e.key === "ArrowDown") { e.preventDefault(); setI(Math.min(i + 1, ris.length - 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setI(Math.max(i - 1, 0)); } }}/>
-    ${t && html`<div class="lista" role="listbox">${ris.map((l, k) => html`<button key=${l} role="option" aria-selected=${k === i} class=${k === i ? "on" : ""} onClick=${() => vai(l)}><b class=${"targa" + (l[0] === "n" ? " notte" : "")}>${l}</b><em>${capo(l)}</em></button>`)}
-      ${!ris.length && html`<p>${t.length < 2 ? "Scrivi almeno due caratteri." : "Nessuna linea trovata."}</p>`}</div>`}</div>`;
+  const linee = t.length < 2 ? (esatta ? [esatta] : []) : [...rif.nomiLinee.filter((l) => norm(l).startsWith(t)), ...rif.nomiLinee.filter((l) => !norm(l).startsWith(t) && (norm(l).includes(t) || (t.length > 2 && norm(capo(l)).includes(t))))].slice(0, 6);
+  const ferm = trovaFermate(t, idx), ris = [...linee.slice(0, ferm.length ? 4 : 6).map((l) => ({ l })), ...ferm.map((f) => ({ f }))];
+  const vai = (r) => { if (r) { setQ(""); scegli(r.l || "fermata:" + r.f.id); } };
+  return html`<div class="cerca"><input id=${id} ref=${ref} type="search" inputmode="search" autocomplete="off" placeholder=${breve ? "Cerca una linea o una fermata" : "Linea o fermata, per esempio 913"} aria-label="Numero della linea, oppure nome o numero della fermata" value=${q}
+      onInput=${(e) => { setQ(e.target.value); setI(0); }} onKeyDown=${(e) => { if (e.key === "Enter") vai(ris[i] || (esatta && { l: esatta })); else if (e.key === "ArrowDown") { e.preventDefault(); setI(Math.min(i + 1, ris.length - 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setI(Math.max(i - 1, 0)); } }}/>
+    ${t && html`<div class="lista" role="listbox">${ris.map((r, k) => r.l
+        ? html`<button key=${r.l} role="option" aria-selected=${k === i} class=${k === i ? "on" : ""} onClick=${() => vai(r)}><b class=${"targa" + (r.l[0] === "n" ? " notte" : "")}>${r.l}</b><em>${capo(r.l)}</em></button>`
+        : html`<button key=${"f" + r.f.id} role="option" aria-selected=${k === i} class=${k === i ? "on" : ""} onClick=${() => vai(r)}><b class="palo">${r.f.id}</b><em>${r.f.nome}<small>Fermata${r.f.linee.length ? ", linee " + r.f.linee.slice(0, 8).join(", ") + (r.f.linee.length > 8 ? "…" : "") : ""}</small></em></button>`)}
+      ${!ris.length && html`<p>${t.length < 2 ? "Scrivi almeno due caratteri." : "Nessuna linea o fermata trovata."}</p>`}</div>`}</div>`;
 }
 
 const POSTI = 90;          // posti di un autobus urbano da 12 metri, seduti e in piedi
@@ -77,9 +98,9 @@ function Scheda({ l, chiudi, scegli, segna }) {
     <div class="periodi">${rapidi.map(([n, a, b]) => html`<button class=${per.da === a && per.a === b && per.tipo === "tutti" ? "on" : ""} onClick=${() => setPer({ da: a, a: b, tipo: "tutti" })}>${n}</button>`)}<${Pezzo} testo="altro periodo" largo>${(ch) => html`<${SceltaGiorni} F=${per} cambia=${(x) => setPer((p) => ({ ...p, ...x }))} chiudi=${ch}/>`}<//></div>
     ${pct != null && html`<p class="grande">L'orario prevedeva ${fmt(t.cs, 0)} corse: in ${fmt(t.cv, 0)} il bus ha trasmesso la posizione GPS.${peggio && peggio.q < t.cv / t.cs - 0.04 ? ` Le tre ore peggiori sono dalle ${peggio.h % 24} alle ${(peggio.h + 3) % 24}: ${Math.round(100 * peggio.q)}%.` : ""}</p>
       <h3 class="tit3">Corse all'ora per direzione, ora per ora</h3>
-      <div class="ore" role="img" aria-label="Corse previste e corse con posizione GPS per ogni ora">${ore.map((r) => html`<button class=${r.h === oraSel ? "on" : ""} disabled=${!r.prev} onClick=${() => setOra(r.h === oraSel ? null : r.h)} aria-label=${tra(r.h)}><i style=${{ height: 100 * r.prev / maxPrev + "%" }}><u style=${{ height: 100 * (r.q ?? 0) + "%" }}></u></i><span>${r.h % 3 === 0 || r.h === 5 ? r.h % 24 : ""}</span></button>`)}</div>
+      <div class="ore" role="img" aria-label="Corse previste e corse con posizione GPS per ogni ora">${ore.map((r) => html`<button class=${(r.h === oraSel ? "on" : "") + (r.prev && r.q == null ? " manca" : "")} disabled=${!r.prev} onClick=${() => setOra(r.h === oraSel ? null : r.h)} aria-label=${tra(r.h)}><i style=${{ height: 100 * r.prev / maxPrev + "%" }}><u style=${{ height: 100 * (r.q ?? 0) + "%" }}></u></i><span>${r.h % 3 === 0 || r.h === 5 ? r.h % 24 : ""}</span></button>`)}</div>
       <p class="letto">${sel ? html`<strong>${tra(sel.h)[0].toUpperCase() + tra(sel.h).slice(1)}</strong>: da orario una corsa ogni ${ogni(sel.prev)}${sel.eff ? html`, effettiva una ogni ${ogni(sel.eff)} (${Math.round(100 * sel.q)}% delle corse con GPS)` : sel.q === 0 ? ", nessuna posizione GPS trasmessa" : ", non valutabile"}.` : "Tocca un'ora per leggere ogni quanti minuti passa il bus, da orario ed effettivamente."}</p>
-      <p class="nota">Grigio: corse previste. Colorato: corse con posizione GPS trasmessa.${t.ct > t.cs ? ` ${fmt(t.ct - t.cs, 0)} corse escluse per raccolta dati interrotta.` : ""}${gg.length > ggO.length ? ` ${gg.length - ggO.length} giorni esclusi perché manca l'orario ufficiale.` : ""}</p>
+      <p class="nota">Grigio: corse previste. Colorato: corse con posizione GPS trasmessa.${ore.some((r) => r.prev && r.q == null) ? " Tratteggiato: ore senza dati." + (ggO.some((g) => !rif.meta[g].chiuso) ? " Le corse dopo le 23 dell'ultimo giorno arrivano la mattina seguente." : "") : t.ct > t.cs ? ` ${fmt(t.ct - t.cs, 0)} corse escluse per raccolta dati interrotta.` : ""}${gg.length > ggO.length ? ` ${gg.length - ggO.length} giorni esclusi perché manca l'orario ufficiale.` : ""}</p>
 `}
     ${t && t.hn >= 100 && !notte && html`<h2>Bus in coda e buchi</h2>
     <p class="grande">Il <strong>${Math.round(100 * t.hc / t.hn)}%</strong> dei bus arriva attaccato a quello prima. Il <strong>${Math.round(100 * t.hb / t.hn)}%</strong> arriva dopo un buco lungo almeno il doppio dell'intervallo previsto${t.hi ? html`; per un altro ${Math.round(100 * t.hi / t.hn)}% il buco non è certo, perché in mezzo c'erano passaggi senza GPS` : ""}.${buchi.d ? ` Il buco più lungo: ${buchi.d[0]} minuti, ${dataLunga(buchi.d[4])} dalle ${hhmm(buchi.d[2])}, alla fermata ${rif.fermate[buchi.d[1]]?.[0] || buchi.d[1]}.` : ""}</p>
@@ -150,22 +171,23 @@ const SITO = globalThis.SITO || null;
 const leggi = () => { let p = location.hash.replace(/^#\/?/, ""), m;
   if (!p && SITO) { p = location.pathname; try { p = decodeURIComponent(p); } catch {} p = p.replace(/^\/+|\/+$/g, ""); if (p && !p.includes("/")) p = "linea/" + p; }
   if ((m = p.match(/^linea\/([^?/]+)/i))) { let l = m[1]; try { l = decodeURIComponent(l); } catch {} l = rif.linee[l] ? l : Object.keys(rif.linee).find((k) => k.toLowerCase() === l.toLowerCase()); return l ? { t: "linea", id: l } : null; }
+  if ((m = p.match(/^fermata\/([^?/]+)/i)) && rif.fermate[m[1]]) return { t: "fermata", id: m[1] };
   if ((m = p.match(/^municipio\/(\d+)/i)) && +m[1] >= 1 && +m[1] <= 15) return { t: "mun", id: +m[1] };
   if ((m = p.match(/^preferenziali(?:\/(\d+))?/i))) return { t: "pref", id: m[1] && +m[1] >= 1 && +m[1] <= 15 ? +m[1] : null };
   return null; };
-const indirizzo = (r) => { const p = !r ? "" : r.t === "linea" ? encodeURIComponent(r.id) : r.t === "mun" ? "municipio/" + r.id : "preferenziali" + (r.id ? "/" + r.id : ""); return SITO ? "/" + p : "#/" + (r?.t === "linea" ? "linea/" : "") + p; };
+const indirizzo = (r) => { const p = !r ? "" : r.t === "linea" ? encodeURIComponent(r.id) : r.t === "fermata" ? "fermata/" + r.id : r.t === "mun" ? "municipio/" + r.id : "preferenziali" + (r.id ? "/" + r.id : ""); return SITO ? "/" + p : "#/" + (r?.t === "linea" ? "linea/" : "") + p; };
 function App() {
   const [via, setVia] = useState(leggi), [intro, setIntro] = useState(() => !leggi()), [met, setMet] = useState(false), [lenti, setLenti] = useState([]), [fuoco, setFuoco] = useState(null), [vis, setVis] = useState([0, 1, 2, 3]);
-  const l = via?.t === "linea" ? via.id : null, munAperto = via && via.t !== "linea" ? via.id : null;
+  const l = via?.t === "linea" ? via.id : null, munAperto = via?.t === "mun" || via?.t === "pref" ? via.id : null, palo = via?.t === "fermata" ? via.id : null;
   const [largo, setLargo] = useState(() => matchMedia("(min-width:901px)").matches), [leg, setLeg] = useState(false);
   useEffect(() => { const q = matchMedia("(min-width:901px)"), f = () => setLargo(q.matches); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
   useEffect(() => { const f = () => { const x = leggi(); setVia(x); if (x) setIntro(false); }; addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
   const vai = (r) => { setVia(r); setIntro(false); setLenti([]); setFuoco(null); if (r?.t === "linea" && r.id[0] === "n") setVis((v) => v.includes(4) ? v : [...v, 4]); try { history.pushState(null, "", indirizzo(r)); } catch {} document.querySelector(".scheda")?.scrollTo?.(0, 0); };
-  const scegli = (x) => vai(x ? { t: "linea", id: x } : null), apriMun = (m) => vai(m ? { t: "mun", id: m } : null), apriPref = (m) => vai({ t: "pref", id: m || null });
+  const scegli = (x) => vai(!x ? null : x.startsWith("fermata:") ? { t: "fermata", id: x.slice(8) } : { t: "linea", id: x }), apriMun = (m) => vai(m ? { t: "mun", id: m } : null), apriPref = (m) => vai({ t: "pref", id: m || null });
   const segna = (tratti, zoom) => { setLenti(tratti || []); setFuoco(zoom || null); };
   const Municipi = ({ id }) => html`<select id=${id} class="nav" aria-label="Scegli un municipio" value="" onChange=${(e) => e.target.value && apriMun(+e.target.value)}><option value="">Scegli un municipio</option>${ROM.slice(1).map((r, i) => html`<option value=${i + 1}>Municipio ${r}</option>`)}</select>`;
   return html`<div class=${"pagina" + (via ? " con-scheda" : "")}>
-    <div class="mapbox"><${MappaLinee} lenti=${lenti} fuoco=${fuoco} contorno=${munAperto} spenta=${!!via && !l} scelta=${l} scegli=${scegli} visibili=${vis} vista=${(intro ? 0 : 1) + (largo ? 2 : 0) + (via ? 4 : 0)} margini=${via ? { top: largo ? 30 : 50 } : largo ? { left: 300 } : { top: 170, bottom: 30 }}/>
+    <div class="mapbox"><${MappaLinee} lenti=${lenti} fuoco=${palo ? [{ f: [palo, palo] }] : fuoco} punto=${palo} contorno=${munAperto} spenta=${!!via && !l && !palo} scelta=${l} scegli=${scegli} visibili=${vis} vista=${(intro ? 0 : 1) + (largo ? 2 : 0) + (via ? 4 : 0)} margini=${via ? { top: largo ? 30 : 50 } : largo ? { left: 300 } : { top: 170, bottom: 30 }}/>
       <div class="insegna"><div class="banda"><a href="#/" onClick=${(e) => { e.preventDefault(); vai(null); }}>Roma con i mezzi</a><small>Giovanni Forti - Una città delle persone</small></div>
         <div class="dentro"><${CercaLinea} scegli=${scegli} id="cerca-mappa" breve/>
         <div class="navi"><${Municipi} id="mun-mappa"/><button class="bot" onClick=${() => apriPref(null)}>Dove serve una preferenziale</button></div>
@@ -174,6 +196,7 @@ function App() {
         <button class=${"testo" + (largo || leg ? "" : " chiusa")} onClick=${() => setMet(true)}>Dati e metodo</button></div></div></div>
     ${l && html`<${Scheda} key=${l} l=${l} chiudi=${() => vai(null)} scegli=${scegli} segna=${segna}/>`}
     ${via?.t === "mun" && html`<${Municipio} key=${"m" + via.id} m=${via.id} apriLinea=${scegli} apriPref=${apriPref} segna=${segna} chiudi=${() => vai(null)}/>`}
+    ${palo && html`<${Fermata} key=${"f" + palo} id=${palo} apri=${scegli} chiudi=${() => vai(null)}/>`}
     ${via?.t === "pref" && html`<${Preferenziali} mun=${via.id} cambiaMun=${apriPref} apriLinea=${scegli} apriMun=${apriMun} segna=${segna} chiudi=${() => vai(null)}/>`}
     ${intro && html`<div class="velo"><div class="dialogo giallo" role="dialog" aria-modal="true" aria-labelledby="t-intro"><div class="banda"><b>Roma con i mezzi</b><small>Giovanni Forti - Una città delle persone</small></div>
       <h1 id="t-intro">Analizza la tua linea</h1><${CercaLinea} scegli=${scegli} id="cerca-intro" auto=${largo}/>
