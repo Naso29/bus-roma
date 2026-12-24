@@ -27,8 +27,10 @@ jobs:
         run: |
           git config user.name "aggiornamento automatico"; git config user.email "actions@users.noreply.github.com"
           git add public/dati && (git diff --cached --quiet || git commit -m "Dati aggiornati al $(date +%F)") && git push
+  # In pausa finché il sito non viene lanciato: parte solo se la variabile PUBBLICA del repository vale "si".
   sito:
     needs: dati
+    if: vars.PUBBLICA == 'si'
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.pub.outputs.page_url }}" }
     steps:
