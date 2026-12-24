@@ -23,8 +23,13 @@ def segreto(nome):
 
 
 def api(**p):
-    r = requests.get(segreto("DRIVE_URL"), params={"token": segreto("DRIVE_TOKEN"), **p}, timeout=300)
-    r.raise_for_status(); return r
+    # gli errori non devono mai riportare l'indirizzo o il token: i registri di GitHub sono pubblici
+    try:
+        r = requests.get(segreto("DRIVE_URL"), params={"token": segreto("DRIVE_TOKEN"), **p}, timeout=300)
+    except requests.RequestException as e:
+        raise SystemExit(f"Archivio non raggiungibile ({type(e).__name__})") from None
+    if r.status_code != 200: raise SystemExit(f"L'archivio ha risposto {r.status_code}")
+    return r
 
 
 def scarica(files, day, name, dest):
@@ -39,6 +44,8 @@ def scarica(files, day, name, dest):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out", default="public/dati"); ap.add_argument("--rifai", nargs="*", default=[])
     a = ap.parse_args(); out = Path(a.out)
+    if os.environ.get("GITHUB_ACTIONS"):
+        for n in ("DRIVE_URL", "DRIVE_TOKEN"): print(f"::add-mask::{segreto(n)}")
     files = api().json()["files"]
     giorni = sorted({f["day"] for f in files if re.fullmatch(r"\d{8}", f["day"]) and f["name"].startswith("posizioni")})
     gtfs = sorted({f["name"].rpartition(".")[0] for f in files if f["day"] == "static"})

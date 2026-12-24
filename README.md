@@ -1,4 +1,4 @@
-# Ci vado con i mezzi
+# Roma con i mezzi
 
 Mappa di tutte le linee bus di Roma con la scheda di servizio di ciascuna, dall'archivio GTFS-Realtime.
 
@@ -6,4 +6,4 @@ Mappa di tutte le linee bus di Roma con la scheda di servizio di ciascuna, dall'
 - `pipeline/aggiorna.py` scarica da Drive i giorni nuovi (variabili `DRIVE_URL`, `DRIVE_TOKEN`) e li elabora.
 - `pipeline/geografia.py`, `pipeline/basemap.py`: una tantum, confini ISTAT e mappa di base. `geo/popolazione.npz`: residenti ISTAT 2021 su punti a 50 m.
 - `web/`: sito statico (Preact, MapLibre). `cd web && npm ci && node build.mjs ../dist && cp -r ../public/dati ../dist/`.
-- `.github/workflows/aggiorna.yml`: ogni mattina elabora i giorni nuovi e li salva nel repository (secret `DRIVE_URL`, `DRIVE_TOKEN`). La pubblicazione su GitHub Pages parte solo se la variabile `PUBBLICA` del repository vale `si`.
+- `.github/workflows/aggiorna.yml`: ogni mattina elabora i giorni nuovi e li salva nel repository (secret `DRIVE_URL`, `DRIVE_TOKEN`). Poi costruisce il sito e lo pubblica su GitHub Pages (romaconimezzi.it).
