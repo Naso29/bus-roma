@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useMemo, useRef, useDati } from "./h.js";
-import { ordLinee, lineePerFermata, avvia, rif, interroga, corseDi, velocita, fmt, MISURE, CLASSI, classeLinea, FASCE, giorniDi, parziale, orePresenti, dataLunga, dataBreve, piu, settimana, NOMI_GESTORI, tipoGiorno, buchiDi, ROM } from "./dati.js";
+import { CLASSI_BUS, vettureDi, ordLinee, lineePerFermata, avvia, rif, interroga, corseDi, velocita, fmt, MISURE, CLASSI, classeLinea, FASCE, giorniDi, parziale, orePresenti, dataLunga, dataBreve, piu, settimana, NOMI_GESTORI, tipoGiorno, buchiDi, ROM } from "./dati.js";
 import { Preferenziali, Municipio, Fermata } from "./viste.js";
 import { Pezzo, SceltaGiorni, testoGiorni } from "./filtri.js";
 import { Linee, COL } from "./grafici.js";
@@ -46,7 +46,6 @@ function CercaLinea({ scegli, id, auto, breve }) {
       ${!ris.length && html`<p>${t.length < 2 ? "Scrivi almeno due caratteri." : "Nessuna linea o fermata trovata."}</p>`}</div>`}</div>`;
 }
 
-const POSTI = 90;          // posti di un autobus urbano da 12 metri, seduti e in piedi
 const COSTO = { Atac: 6.5 }; const COSTO_ALTRI = 5.4;   // euro per bus-km, contratti di servizio (ACoS 2024)
 const ORE_PUNTA = 5, FERIALI = 250;
 
@@ -62,6 +61,7 @@ function Scheda({ l, chiudi, scegli, segna }) {
   const [per, setPer] = useState({ da: ult, a: ult, tipo: "tutti" }), F = { ...per, h0: 4, h1: 31, linee: [l], luogo: null, gestore: null };
   const gg = giorniDi(F), ggO = gg.filter((g) => rif.meta[g].orario), k = JSON.stringify([l, per]);
   const fas = useDati(() => interroga(F, "ora"), [k]), trend = useDati(() => interroga(F, "giorno"), [k]);
+  const bus = useDati(() => vettureDi(giorniDi(F), l), [k]).d || null, POSTI = bus?.posti || null;
   const [g, setG] = useState(null), giorno = rif.giorni.includes(g) ? g : ult, iso = (x) => `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6)}`, [dir, setD] = useState(0);
   const corse = useDati(() => giorno ? corseDi(giorno, l).then((d) => d && { ...d, l }) : Promise.resolve(null), [giorno, l]);
   const dirs = Object.keys(L.capolinea).map(Number), nd = Math.max(1, Object.keys(L.min || L.capolinea).length), d = dirs.includes(dir) ? dir : dirs[0];
@@ -121,15 +121,18 @@ function Scheda({ l, chiudi, scegli, segna }) {
       <p class="nota">Affollamento trasmesso dal bus: dato presente nel ${Math.round(100 * t.on / Math.max(t.pv, t.on))}% dei passaggi. Ore con meno di 30 passaggi misurati non mostrate.</p>`; })()}
 
     <h2>Chi serve</h2>
-    <p class="grande">Entro 300 metri dalle sue fermate abitano <strong>${fmt(L.pop, 0)}</strong> persone${punta > 0 ? html`. All'ora di punta l'orario offre <strong>${fmt(punta * POSTI, 0)}</strong> posti l'ora per direzione` : ""}${t && t.on > 50 && t.on <= 200 ? html`. Il <strong>${Math.round(100 * t.of / t.on)}%</strong> dei passaggi è con bus pieno o con soli posti in piedi` : ""}.</p>
+    <p class="grande">Entro 300 metri dalle sue fermate abitano <strong>${fmt(L.pop, 0)}</strong> persone${punta > 0 && POSTI ? html`. All'ora di punta l'orario offre <strong>${fmt(punta * POSTI, 0)}</strong> posti l'ora per direzione` : ""}${t && t.on > 50 && t.on <= 200 ? html`. Il <strong>${Math.round(100 * t.of / t.on)}%</strong> dei passaggi è con bus pieno o con soli posti in piedi` : ""}.</p>
     ${mun.length > 0 && html`<h3 class="tit3">Dove abitano</h3><div class="pila" role="img" aria-label="Residenti serviti per municipio">${mun.map(([n, x], i) => html`<i title=${n} style=${{ width: 100 * x / totM + "%", background: TINTE[Math.min(i, 5)] }}></i>`)}</div>
     <ul class="voci">${mun.map(([n, x], i) => html`<li><i style=${{ background: TINTE[Math.min(i, 5)] }}></i><span>${n}</span><b>${x < 10 ? "meno di 10" : fmt(Math.round(x / 10) * 10, 0)}</b></li>`)}</ul>`}
-    <p class="nota">Residenti ISTAT 2021, in linea d'aria. ${POSTI} posti per bus. I passeggeri saliti non sono pubblici.${t && t.on > 50 ? "" : " Su questa linea i bus non trasmettono l'affollamento."}</p>
+    ${bus && html`<h3 class="tit3">Con che bus</h3><div class="pila" role="img" aria-label="Corse per lunghezza del bus">${bus.classi.map((q, i) => q > 0 && html`<i title=${CLASSI_BUS[i]} style=${{ width: 100 * q + "%", background: TINTE[i] }}></i>`)}</div>
+    <ul class="voci">${bus.classi.map((q, i) => q > 0 && html`<li><i style=${{ background: TINTE[i] }}></i><span>${CLASSI_BUS[i]}</span><b>${q < 0.01 ? "meno dell'1%" : Math.round(100 * q) + "%"}</b></li>`)}</ul>
+    <p>${bus.posti ? html`In media <strong>${bus.posti} posti</strong> per bus, seduti e in piedi. ` : ""}${bus.modelli.length === 1 ? "Modello" : "Modelli più usati"}: ${bus.modelli.slice(0, 3).map((m) => m.nome).join(", ")}.</p>`}
+    <p class="nota">Residenti ISTAT 2021, in linea d'aria. ${bus ? "Tipo di bus: dalla matricola trasmessa, quota sulle corse con GPS. Posti di omologazione." : "Tipo di bus non riconosciuto dalle matricole trasmesse."} I passeggeri saliti non sono pubblici.${t && t.on > 50 ? "" : " Su questa linea i bus non trasmettono l'affollamento."}</p>
 
     ${punta > 0 && giro > 0 && html`<h2>Con più corse</h2>
     <label class="cursore" for="obiettivo">All'ora di punta una corsa ogni <strong>${tgt} minuti</strong> invece di ${ogni(punta).replace(" min", "")}</label>
     <input id="obiettivo" type="range" min="3" max=${Math.max(4, Math.floor(intPunta))} step="1" value=${tgt} onInput=${(e) => setObb(+e.target.value)}/>
-    <dl class="conti frasi"><dt>Posti l'ora per direzione</dt><dd>Diventerebbero <strong>${fmt(60 / tgt * POSTI, 0)}</strong>, oggi l'orario ne offre <strong>${fmt(punta * POSTI, 0)}</strong>.</dd><dt>Vetture in servizio</dt><dd>Per questa frequenza ne servirebbero <strong>${vett(tgt)}</strong>, oggi sulla linea sono <strong>${vett(intPunta)}</strong>.</dd><dt>Costo in più all'anno</dt><dd>Circa <strong>${euro(dKm * costo)}</strong>, per ${fmt(dKm / 1000, 0)} mila km in più.</dd></dl>
+    <dl class="conti frasi">${POSTI && html`<dt>Posti l'ora per direzione</dt><dd>Diventerebbero <strong>${fmt(60 / tgt * POSTI, 0)}</strong>, oggi l'orario ne offre <strong>${fmt(punta * POSTI, 0)}</strong>.</dd>`}<dt>Vetture in servizio</dt><dd>Per questa frequenza ne servirebbero <strong>${vett(tgt)}</strong>, oggi sulla linea sono <strong>${vett(intPunta)}</strong>.</dd><dt>Costo in più all'anno</dt><dd>Circa <strong>${euro(dKm * costo)}</strong>, per ${fmt(dKm / 1000, 0)} mila km in più.</dd></dl>
     <p class="nota">Stima basata su: ${ORE_PUNTA} ore di punta al giorno, ${FERIALI} giorni feriali l'anno, ${fmt(costo, 1)} € a km, sosta al capolinea 12% del tempo di viaggio.</p>`}
 
     ${VV.length > 0 && html`<h2>Dove perde tempo nel traffico</h2>
@@ -159,6 +162,7 @@ function Metodo({ chiudi }) {
     <h2>La funzione delle linee</h2><p>Dipende dalle corse previste per direzione tra le 7 e le 9 di un giorno feriale.</p><ul>${CLASSI.map((c) => html`<li><b>${c.nome}</b>: ${c.descr}.</li>`)}</ul>
     <h2>Previsto ed effettivo</h2><p>Una corsa prevista conta come effettuata se il suo bus ha trasmesso la posizione GPS. Quando la posizione non è trasmessa, la corsa può essere saltata oppure fatta da un bus che non trasmetteva: i dati non distinguono i due casi, quindi il risultato è una stima per difetto del servizio fatto. Sono escluse le ore in cui la raccolta si è interrotta.</p>
     <h2>Persone servite</h2><p>I residenti sono quelli del censimento ISTAT 2021 che abitano entro 300 metri in linea d'aria da una fermata della linea. I passeggeri saliti non sono pubblici. L'affollamento è trasmesso solo da una parte dei bus.</p>
+    <h2>Tipo di bus e posti</h2><p>Ogni bus trasmette la sua matricola. Il modello e la lunghezza vengono dai gruppi di matricole censiti da <a href="https://romaatac.altervista.org/mezzi-di-roma/">Trasporti a Roma</a>, un sito indipendente di appassionati. I posti sono quelli di omologazione, seduti e in piedi, presi dalle stesse schede e dai comunicati dei costruttori. Le matricole non censite, circa il 5% delle corse, non contano.</p>
     <h2>Bus in coda e buchi</h2><p>A ogni fermata, dalle 6 alle 22, si confronta il tempo tra un bus e il successivo con l'intervallo previsto dall'orario. In coda: il bus arriva entro un quarto dell'intervallo previsto. Buco: il bus arriva dopo almeno il doppio dell'intervallo previsto e almeno 10 minuti. Se in mezzo c'era un passaggio previsto senza GPS, il buco non è certo e viene contato a parte.</p>
     <h2>Preferenziali</h2><p>Per ogni tratto tra due fermate si confronta il tempo di viaggio di giorno, dalle 7 alle 20, con quello della sera, dalle 21 alle 23, senza contare le soste alle fermate. La differenza, moltiplicata per i bus che passano, è il tempo perso nel traffico. Contano solo i tratti in cui la strada ha almeno due corsie nel verso del bus e nessuna preferenziale, secondo OpenStreetMap. Una preferenziale non recupera per forza tutto quel tempo.</p>
     <h2>Giorni in archivio</h2><table class="tab"><thead><tr><th>Giorno</th><th>Ore</th><th>Corse con GPS</th><th>Orario</th></tr></thead><tbody>${[...rif.ind.giorni].reverse().map((d) => { const o = orePresenti(d.giorno); return html`<tr><td>${dataLunga(d.giorno)}</td><td class="n">${o[0]}–${o[1]}</td><td class="n">${fmt(d.corse_viste, 0)}</td><td>${d.orario ? "presente" : "mancante"}</td></tr>`; })}</tbody></table>

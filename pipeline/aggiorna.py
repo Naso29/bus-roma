@@ -18,6 +18,8 @@ import requests
 sys.path.insert(0, str(Path(__file__).parent))
 import aggrega
 
+VERSIONE = 2    # cresce quando l'elaborazione produce file nuovi: i giorni già fatti con una versione vecchia si rifanno (2 = vetture.json)
+
 
 def segreto(nome):
     """Valore di una variabile d'ambiente, tollerando spazi, virgolette o il prefisso "URL=" / "TOKEN=" incollati per errore."""
@@ -73,7 +75,7 @@ def main():
     if par and par[0] != (datetime.strptime(giorni[-1], "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d"): par = None
     # da fare: giorni nuovi, quelli richiesti, quelli elaborati quando mancava ancora il giorno dopo,
     # e quelli chiusi con le sole ore del mattino seguente, appena arriva la cartella intera
-    todo = [g for g in giorni if g not in fatti or g in a.rifai or (not fatti[g].get("chiuso") and (giorni[giorni.index(g) + 1:] or par)) or (fatti[g].get("provvisorio") and giorni[giorni.index(g) + 1:])]
+    todo = [g for g in giorni if g not in fatti or g in a.rifai or fatti[g].get("v", 1) < VERSIONE or (not fatti[g].get("chiuso") and (giorni[giorni.index(g) + 1:] or par)) or (fatti[g].get("provvisorio") and giorni[giorni.index(g) + 1:])]
     tmp = Path(tempfile.mkdtemp())
     for g in todo:
         i = giorni.index(g); dopo = giorni[i + 1] if i + 1 < len(giorni) else None
@@ -92,7 +94,7 @@ def main():
         z = (prima or gtfs)[-1 if prima else 0]
         if not (tmp / z).exists(): scarica(files, "static", z, tmp / z)
         m = aggrega.elabora(g, tmp, tmp / z, Path(__file__).parent.parent / "geo/zone.geojson", out)
-        m["chiuso"] = dopo is not None
+        m["chiuso"] = dopo is not None; m["v"] = VERSIONE
         if provvisorio: m["provvisorio"] = True      # chiuso con le ore raccolte fino al mattino: si rifà con la cartella intera
         (out / "giorni" / g / "meta.json").write_text(json.dumps(m))
         # si tengono su disco solo le cartelle che servono al giorno seguente

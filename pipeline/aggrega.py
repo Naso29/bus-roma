@@ -13,6 +13,8 @@ fare i rapporti alla fine. Significato delle colonne in COLONNE.
 """
 import bisect, argparse, json, re, zipfile, zlib
 from pathlib import Path
+import sys; sys.path.insert(0, str(Path(__file__).parent))
+import parco
 
 import numpy as np
 import pandas as pd
@@ -168,6 +170,10 @@ def elabora(giorno, arch, gtfs, geo, out):
     info = pd.concat([info, extra])
     linee = sorted(info.route_short_name.unique()); L = {l: i for i, l in enumerate(linee)}
     info["l"] = info.route_short_name.map(L); info["d"] = info.direction_id.astype(int)
+    # --- vetture: quale modello ha fatto ogni corsa, dalla matricola trasmessa
+    vt = viste[viste.index.isin(info.index)]
+    vt = pd.DataFrame({"l": info.l.reindex(vt.index).to_numpy(), "m": vt.vehicle.map(parco.modello).to_numpy()})
+    vetture = {linee[int(l)]: {str(int(m)): int(n) for m, n in g.m.value_counts().items()} for l, g in vt.groupby("l")}
     zona = zone_fermate(stops, geo)
     X, Y = metri(stops.lon, stops.lat); PX = dict(zip(stops.stop_id, X)); PY = dict(zip(stops.stop_id, Y))
     # --- passaggi: programmati + reali, una riga per corsa e fermata
@@ -344,6 +350,7 @@ def elabora(giorno, arch, gtfs, geo, out):
             "gtfs": Path(gtfs).name, "corse_viste": len(vis), "corse_programmate": len(sched), "passaggi_reali": int(p.rt.sum()),
             "fermate_misurate": round(len(buoni) / max(1, int((cg.pv > 0).sum())), 3) if prog else None}
     (dest / "meta.json").write_text(json.dumps(meta))
+    (dest / "vetture.json").write_text(json.dumps(vetture, separators=(",", ":")))
     # --- anagrafica (aggiornata a ogni giorno elaborato, senza perdere linee e fermate passate)
     rif = out / "rif"; rif.mkdir(parents=True, exist_ok=True)
     def unisci(nomef, nuovo):
@@ -410,6 +417,7 @@ def elabora(giorno, arch, gtfs, geo, out):
 def indice(out):
     out = Path(out); gg = []
     for f in sorted((out / "giorni").glob("*/meta.json")): gg.append(json.loads(f.read_text()))
+    parco.scrivi(out / "rif")
     (out / "indice.json").write_text(json.dumps({"giorni": gg, "colonne": COLONNE, "gruppi": GRUPPI}, ensure_ascii=False))
 
 

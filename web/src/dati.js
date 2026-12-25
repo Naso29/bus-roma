@@ -8,8 +8,8 @@ export const json = (u) => {
 };
 export const rif = {};
 export async function avvia() {
-  const [ind, linee, fermate, zone, mun] = await Promise.all([json("indice.json"), json("rif/linee.json"), json("rif/fermate.json"), json("rif/zone.geojson"), json("rif/municipi.geojson")]);
-  Object.assign(rif, { ind, linee, fermate, zoneGeo: zone, munGeo: mun });
+  const [ind, linee, fermate, zone, mun, parco] = await Promise.all([json("indice.json"), json("rif/linee.json"), json("rif/fermate.json"), json("rif/zone.geojson"), json("rif/municipi.geojson"), json("rif/parco.json").catch(() => [])]);
+  Object.assign(rif, { ind, linee, fermate, zoneGeo: zone, munGeo: mun, parco });
   rif.giorni = ind.giorni.map((g) => g.giorno);
   rif.meta = Object.fromEntries(ind.giorni.map((g) => [g.giorno, g]));
   rif.zone = Object.fromEntries(zone.features.map((f) => [f.properties.id, f.properties]));
@@ -239,3 +239,17 @@ let _perFermata;
 export const lineePerFermata = () => (_perFermata ??= json("rif/percorsi.json").then((p) => { const m = new Map();
   for (const [l, dd] of Object.entries(p)) for (const [d, ss] of Object.entries(dd)) ss.forEach((s, i) => { let a = m.get(s); if (!a) m.set(s, a = []); const x = a.find((y) => y.l === l && y.d === d); if (x) x.ultima = false; else a.push({ l, d, ultima: i === ss.length - 1 }); });
   return m; }));
+
+/** Che bus hanno fatto le corse di una linea nei giorni dati: quote per lunghezza e posti medi.
+ *  Il modello viene dalla matricola trasmessa dal bus (rif/parco.json). null se le corse riconosciute sono troppo poche. */
+export const CLASSI_BUS = ["Corti, meno di 11 metri", "Da 12 metri", "Snodati da 18 metri"];
+export async function vettureDi(giorni, l) {
+  const gg = await Promise.all(giorni.map((g) => json(`giorni/${g}/vetture.json`).catch(() => ({}))));
+  const n = new Map(); let tot = 0;
+  for (const g of gg) for (const [k, x] of Object.entries(g[l] || {})) { n.set(+k, (n.get(+k) || 0) + x); tot += x; }
+  const note = [...n].filter(([k]) => k >= 0 && rif.parco[k]), ric = note.reduce((s, [, x]) => s + x, 0);
+  if (ric < 20 || ric < 0.8 * tot) return null;
+  const classi = [0, 0, 0]; let sp = 0, np = 0; const mod = new Map();
+  for (const [k, x] of note) { const p = rif.parco[k]; classi[p.m < 11 ? 0 : p.m < 15 ? 1 : 2] += x; if (p.p) { sp += p.p * x; np += x; } mod.set(p.n, (mod.get(p.n) || 0) + x); }
+  return { corse: ric, classi: classi.map((x) => x / ric), posti: np >= 0.8 * ric ? Math.round(sp / np) : null, modelli: [...mod].sort((a, b) => b[1] - a[1]).map(([nome, x]) => ({ nome, q: x / ric })) };
+}
