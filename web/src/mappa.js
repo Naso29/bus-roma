@@ -11,7 +11,7 @@ const fonte = { getKey: () => "base", async getBytes(o, l, signal) {
   return { data: (await intero).slice(o, o + l) };
 } };
 const prot = new Protocol(); prot.add(new PMTiles(fonte)); ml.addProtocol("pmtiles", prot.tile);
-const F = ["Archivo"], larg = (a, b, c) => ["interpolate", ["exponential", 1.6], ["zoom"], 9, a, 13, b, 17, c];
+const F = ["Sofia Sans"], larg = (a, b, c) => ["interpolate", ["exponential", 1.6], ["zoom"], 9, a, 13, b, 17, c];
 const VIE = ["match", ["get", "c"], ["motorway", "trunk"], 3, ["primary"], 2.2, ["secondary"], 1.6, ["tertiary"], 1.1, 0.6];
 const lv = (k) => ["interpolate", ["exponential", 1.6], ["zoom"], 9, ["*", 0.35 * k, VIE], 13, ["*", 1.1 * k, VIE], 17, ["*", 6 * k, VIE]];
 // fondo stradale chiaro: strade bianche con bordo grigio su fondo grigio chiarissimo

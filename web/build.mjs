@@ -6,7 +6,7 @@ const out = process.argv[2] || "../dist", pages = process.argv[3] === "pages"; m
 await build({ entryPoints: ["src/app.js"], bundle: true, format: "esm", target: "es2022", minify: true, outfile: out + "/app.js", logLevel: "warning" });
 await build({ entryPoints: ["node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"], bundle: true, format: "esm", target: "es2022", minify: true, outfile: out + "/maplibre-worker.js", logLevel: "warning" });
 const c = (a, b) => cpSync(a, out + "/" + b, { recursive: true });
-c("index.html", "index.html"); c("src/stile.css", "stile.css"); c("node_modules/maplibre-gl/dist/maplibre-gl.css", "maplibre-gl.css"); c("node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2", "archivo.woff2"); c("public/base.pmtiles", "base.pmtiles.bin");
+c("index.html", "index.html"); c("src/stile.css", "stile.css"); c("node_modules/maplibre-gl/dist/maplibre-gl.css", "maplibre-gl.css"); c("node_modules/@fontsource-variable/sofia-sans/files/sofia-sans-latin-wght-normal.woff2", "sofia-sans.woff2"); c("node_modules/@fontsource-variable/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-wght-normal.woff2", "sofia-extra.woff2"); c("public/base.pmtiles", "base.pmtiles.bin");
 
 if (pages) {
   const accesso = existsSync("accesso.json") ? JSON.parse(readFileSync("accesso.json", "utf8")) : null;

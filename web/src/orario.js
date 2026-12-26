@@ -22,7 +22,7 @@ export function Orario({ dati, dir, h0, h1, alt = 520 }) {
   const lat = w > 640 ? 168 : 92, W = Math.max(10, w - lat - 8), H = alt - 30;
   const X = (t) => lat + W * (t - vista[0]) / (vista[1] - vista[0]), Y = (m) => 14 + (H - 14) * m / M.len;
   useEffect(() => { if (!w || !M) return; const c = cv.current, r = Math.min(2, devicePixelRatio || 1); c.width = w * r; c.height = alt * r; const g = c.getContext("2d"); g.scale(r, r); g.clearRect(0, 0, w, alt);
-    g.font = "12px Archivo, sans-serif"; g.textBaseline = "middle";
+    g.font = "13px 'Sofia Sans', sans-serif"; g.textBaseline = "middle";
     // etichette delle fermate, solo dove c'e' posto; i capolinea sempre
     let ult = -99; const n = M.P.f.length, yl = Y(M.len);
     M.P.f.forEach((f, i) => { const y = Y(M.P.m[i]), fine = i === n - 1; g.strokeStyle = "#e6e8e6"; g.lineWidth = 1; g.beginPath(); g.moveTo(lat, y); g.lineTo(w - 8, y); g.stroke(); if (!fine && (y - ult < 15 || (i && yl - y < 15))) return; ult = y; let s = rif.fermate[f]?.[0] || f; if (g.measureText(s).width > lat - 14) { while (s.length > 3 && g.measureText(s + "…").width > lat - 14) s = s.slice(0, -1).trimEnd(); s += "…"; } g.fillStyle = i === 0 || fine ? "#1b2529" : "#59666c"; g.textAlign = "right"; g.fillText(s, lat - 8, y); });
