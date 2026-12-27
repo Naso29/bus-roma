@@ -11,7 +11,7 @@ Per ogni giorno di servizio scrive:
 Tutte le colonne sono SOMME: si possono aggregare per qualunque periodo o filtro e
 fare i rapporti alla fine. Significato delle colonne in COLONNE.
 """
-import bisect, argparse, json, re, zipfile, zlib
+import bisect, argparse, json, re, statistics, zipfile, zlib
 from pathlib import Path
 import sys; sys.path.insert(0, str(Path(__file__).parent))
 import parco
@@ -392,26 +392,29 @@ def elabora(giorno, arch, gtfs, geo, out):
     a_, b_ = alb.query(shapely.points(fx, fy), predicate="dwithin", distance=300)
     vic = pd.DataFrame({"l": ferm.l.to_numpy()[a_], "q": b_}).drop_duplicates(); popl = pd.Series(pz["pop"][vic.q.to_numpy()]).groupby(vic.l.to_numpy()).sum()
     popm = pd.Series(pz["pop"][vic.q.to_numpy()]).groupby([vic.l.to_numpy(), pz["mun"][vic.q.to_numpy()]]).sum()   # residenti serviti per municipio
-    # un festivo infrasettimanale ha l'orario della domenica: il 25/12/2026, venerdì, aveva abbassato la frequenza di quasi tutte le linee
-    feriale = pd.Timestamp(giorno).dayofweek < 5 and not festivo(giorno) and prog
+    # La funzione di una linea si legge sull'orario dei feriali. Un festivo infrasettimanale ha l'orario della domenica (il 25/12/2026,
+    # venerdì, aveva abbassato quasi tutte le linee) e certi feriali hanno un orario ridotto (vigilia di Natale): ogni feriale salva
+    # le sue corse all'ora, e il valore di riferimento è la mediana degli ultimi dieci feriali in archivio.
+    feriale = bool(pd.Timestamp(giorno).dayofweek < 5 and not festivo(giorno) and prog)
     vecchie = json.loads((rif / "linee.json").read_text()) if (rif / "linee.json").exists() else {}
-    # rete di sicurezza: se in un feriale le corse all'ora di punta crollano rispetto ai valori già salvati (orario ridotto
-    # non previsto qui sopra), la funzione delle linee non si tocca
-    if feriale and vecchie:
-        com = [l for l in linee if l in pun.index and vecchie.get(l, {}).get("punta")]
-        prima, ora = sum(vecchie[l]["punta"] for l in com), float(np.nansum([pun[l] for l in com]))
-        if com and ora < 0.7 * prima:
-            print(f"ATTENZIONE {giorno}: corse all'ora di punta {ora:.0f} contro {prima:.0f} già salvate: tengo i valori di prima"); feriale = False
+    fp = dest / "punta.json"
+    if feriale: fp.write_text(json.dumps({l: [round(float(np.nan_to_num(pun.get(l, 0))), 2), round(float(np.nan_to_num(mor.get(l, 0))), 2)] for l in linee}, separators=(",", ":")))
+    elif fp.exists(): fp.unlink()
+    tipico = {}
+    for f in sorted(dest.parent.glob("*/punta.json"))[-10:]:
+        for l, x in json.loads(f.read_text()).items(): tipico.setdefault(l, []).append(x)
+    tipico = {l: [statistics.median_high([x[0] for x in v]), statistics.median_high([x[1] for x in v])] for l, v in tipico.items()}
     if feriale:   # residenti con una fermata entro 300 m, e con una fermata di una linea da almeno 4 corse l'ora all'ora di punta
         mun_ = pz["mun"]; tutti = np.bincount(mun_, weights=pz["pop"], minlength=16)
         def somma(qq): q_ = np.unique(qq); return np.bincount(mun_[q_], weights=pz["pop"][q_], minlength=16)
-        freq_ = {L[l] for l in linee if l in pun.index and np.nan_to_num(pun[l]) >= 4}
+        freq_ = {L[l] for l in linee if tipico.get(l, [0])[0] >= 4}
         vicini, frequenti = somma(vic.q.to_numpy()), somma(vic.q.to_numpy()[vic.l.isin(freq_).to_numpy()])
         (rif / "municipi.json").write_text(json.dumps({str(i): {"pop": int(round(tutti[i], -1)), "vicino": int(round(vicini[i], -1)), "frequente": int(round(frequenti[i], -1))} for i in range(1, 16)}))
     def profilo(l):
         o = {"gestore": gest.get(l, ""), "capolinea": cap.get(l, {})}
         v = vecchie.get(l, {})
-        if feriale or "punta" not in v:   # la funzione della linea si legge sull'orario di un feriale
+        if l in tipico: o["punta"], o["morbida"] = tipico[l]
+        elif "punta" not in v:   # linea mai comparsa in un feriale: vale l'orario di oggi
             o["punta"] = round(float(np.nan_to_num(pun.get(l, 0))), 2) if prog else None; o["morbida"] = round(float(np.nan_to_num(mor.get(l, 0))), 2) if prog else None
         else: o["punta"], o["morbida"] = v["punta"], v.get("morbida")
         if l in med.index.get_level_values(0):

@@ -194,3 +194,17 @@ td,.conti dd,.voci li b,.ore span,.tip,svg text{font-variant-numeric:tabular-num
 /* link al sito di Giovanni Forti, in alto a destra sulla mappa; sul telefono la fascia col nome gli lascia il posto */
 .chi{position:absolute;z-index:2;top:14px;right:14px;display:flex;align-items:center;min-height:40px;padding:4px 12px;background:#fff;border:1.5px solid #111;color:#111;font-family:var(--titoli);font-weight:700;font-size:20px;line-height:1.1;letter-spacing:.01em;text-decoration:none;white-space:nowrap;box-shadow:0 2px 6px #0003}.chi:hover{background:#111;color:#fff}
 @media(max-width:900px){.chi{top:8px;right:8px;font-size:19px;padding:4px 10px}.pagina:not(.con-scheda) .insegna .banda{max-width:calc(100% - 84px)}}
+/* --- link veri al posto dei pulsanti (linee, municipi): stesso aspetto di prima --- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+a.targa{display:inline-flex;align-items:center;justify-content:center;min-height:32px;cursor:pointer}a.targa:hover{background:#111;color:#ffd500}
+.romani a{display:grid;place-items:center;min-height:44px;background:#fff;border:1.5px solid #111;color:#111;text-decoration:none;font-family:var(--titoli);font-weight:700;font-size:22px}.romani a:hover{background:#111;color:#fff}
+a.testo{display:inline-block}
+/* --- pagina scritta dalla build, prima che parta la mappa (o senza JavaScript) --- */
+.statica{max-width:760px;margin:0 auto;padding:0 0 48px}.statica>.banda{margin:0 0 18px;width:max-content;max-width:100%}.statica .scheda{border:0;overflow:visible;padding-bottom:24px}.statica .chiudi{display:none}
+.statica nav.piede{margin:24px 22px 0;padding-top:12px;border-top:2px solid #111;display:flex;flex-wrap:wrap;gap:6px 18px}.statica .testo-s{margin:0 22px}.statica .testo-s h1{margin-top:8px}.statica .testo-s h2{margin-top:26px}
+.statica ul.colonne{columns:3 150px;padding-left:18px}.statica .scorri{margin:0 22px}#app>.avviso{margin:0;padding:10px 16px;background:#111;color:#fff;max-width:none}
+@media(max-width:900px){.statica nav.piede,.statica .testo-s,.statica .scorri{margin-left:16px;margin-right:16px}}
+@media(max-width:600px){.romani a{min-height:40px}}
+.statica .riga-l{display:flex;gap:10px;align-items:flex-start}.statica .riga-l small{color:var(--sec)}.statica .scorri{overflow-x:auto}.statica .scorri table{width:100%;margin:0}
+.senza-mappa{position:absolute;z-index:1;left:14px;top:150px;max-width:30ch;padding:0;margin:0}.pagina.con-scheda .senza-mappa{top:64px;max-width:24ch}@media(max-width:900px){.senza-mappa{left:8px;top:190px}.pagina.con-scheda .senza-mappa{top:56px}}
+a.testo.tutte{margin-left:14px}

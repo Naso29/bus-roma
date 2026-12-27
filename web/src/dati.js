@@ -170,6 +170,9 @@ export async function interroga(F, dim, serie) {
 }
 const crcT = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = (s) => { let c = ~0; for (const b of new TextEncoder().encode(s)) c = crcT[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
+/** Gruppo di file (corse_NN, tratti_NN) in cui sta una linea; e pulizia della memoria, per la build che scrive tutte le pagine. */
+export const gruppoDi = (l) => crc(l) % rif.ind.gruppi;
+export const svuota = (re) => { for (const k of [...cache.keys()]) if (re.test(k)) cache.delete(k); };
 export const corseDi = async (g, l) => (await json(`giorni/${g}/corse_${String(crc(l) % rif.ind.gruppi).padStart(2, "0")}.json`))[l];
 
 // --- velocità tra fermate e corsie (OpenStreetMap)

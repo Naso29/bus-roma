@@ -6,6 +6,7 @@ import { Linee, COL } from "./grafici.js";
 import { MappaLinee } from "./mappa.js";
 import { Orario } from "./orario.js";
 import { Porta, aperta } from "./porta.js";
+import { indirizzo, testata, FIRMA } from "./pagine.js";
 
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const capo = (l) => Object.values(rif.linee[l]?.capolinea || {}).join(" – ");
@@ -56,9 +57,9 @@ function euro(x) {
   return (m === 1 ? "1 milione" : m + " milioni") + (r ? " " + r + " mila €" : " di €");
 }
 
-function Scheda({ l, chiudi, scegli, segna }) {
+export function Scheda({ l, chiudi, scegli, segna, periodo, statico }) {
   const L = rif.linee[l], ult = rif.giorni[rif.giorni.length - 1], c = classeLinea(l);
-  const [per, setPer] = useState({ da: ult, a: ult, tipo: "tutti" }), F = { ...per, h0: 4, h1: 31, linee: [l], luogo: null, gestore: null };
+  const [per, setPer] = useState(periodo || { da: ult, a: ult, tipo: "tutti" }), F = { ...per, h0: 4, h1: 31, linee: [l], luogo: null, gestore: null };
   const gg = giorniDi(F), ggO = gg.filter((g) => rif.meta[g].orario), k = JSON.stringify([l, per]);
   const fas = useDati(() => interroga(F, "ora"), [k]), trend = useDati(() => interroga(F, "giorno"), [k]);
   const bus = useDati(() => vettureDi(giorniDi(F), l), [k]).d || null, POSTI = bus?.posti || null;
@@ -92,21 +93,21 @@ function Scheda({ l, chiudi, scegli, segna }) {
   const ROM = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"], totM = Object.values(L.mun || {}).reduce((x, y) => x + y, 0);
   const mun = totM ? Object.entries(L.mun).map(([i, x]) => ["Municipio " + ROM[+i], x]).sort((x, y) => y[1] - x[1]) : [];
   return html`<aside class="scheda" aria-label=${"Linea " + l}>
-    <header class="palina"><b class=${"num" + (l[0] === "n" ? " notte" : "")}>${l}</b><div><h1>${capo(l) || "Linea " + l}</h1><p>${NOMI_GESTORI[L.gestore] || L.gestore}, ${CLASSI[c].nome.toLowerCase()}</p></div><button class="chiudi" aria-label="Chiudi la scheda" onClick=${chiudi}>×</button></header>
-    <div class="altra"><${CercaLinea} scegli=${scegli} id="cerca-scheda" breve/></div>
+    <header class="palina"><b class=${"num" + (l[0] === "n" ? " notte" : "")}>${l}</b><div><h1>${capo(l) ? html`<span class="vh">Linea ${l}: </span>${capo(l)}` : "Linea " + l}</h1><p>${NOMI_GESTORI[L.gestore] || L.gestore}, ${CLASSI[c].nome.toLowerCase()}</p></div><button class="chiudi" aria-label="Chiudi la scheda" onClick=${chiudi}>×</button></header>
+    ${!statico && html`<div class="altra"><${CercaLinea} scegli=${scegli} id="cerca-scheda" breve/></div>`}
     <div class="banda esito">${!gg.length ? "Nessun giorno in archivio in questo periodo" : notte ? "Linea notturna: il confronto con l'orario non è ancora disponibile" : pct == null ? (trend.carica ? "Carico…" : "Per questi giorni manca l'orario ufficiale") : html`<strong>${pct}%</strong><span>delle corse previste con posizione GPS trasmessa, ${quando}</span>`}</div>
-    <div class="periodi">${rapidi.map(([n, a, b]) => html`<button class=${per.da === a && per.a === b && per.tipo === "tutti" ? "on" : ""} onClick=${() => setPer({ da: a, a: b, tipo: "tutti" })}>${n}</button>`)}<${Pezzo} testo="altro periodo" largo>${(ch) => html`<${SceltaGiorni} F=${per} cambia=${(x) => setPer((p) => ({ ...p, ...x }))} chiudi=${ch}/>`}<//></div>
+    ${!statico && html`<div class="periodi">${rapidi.map(([n, a, b]) => html`<button class=${per.da === a && per.a === b && per.tipo === "tutti" ? "on" : ""} onClick=${() => setPer({ da: a, a: b, tipo: "tutti" })}>${n}</button>`)}<${Pezzo} testo="altro periodo" largo>${(ch) => html`<${SceltaGiorni} F=${per} cambia=${(x) => setPer((p) => ({ ...p, ...x }))} chiudi=${ch}/>`}<//></div>`}
     ${pct != null && html`<p class="grande">L'orario prevedeva ${fmt(t.cs, 0)} corse: in ${fmt(t.cv, 0)} il bus ha trasmesso la posizione GPS.${peggio && peggio.q < t.cv / t.cs - 0.04 ? ` Le tre ore peggiori sono dalle ${peggio.h % 24} alle ${(peggio.h + 3) % 24}: ${Math.round(100 * peggio.q)}%.` : ""}</p>
       <h3 class="tit3">Corse all'ora per direzione, ora per ora</h3>
       <div class="ore" role="img" aria-label="Corse previste e corse con posizione GPS per ogni ora">${ore.map((r) => html`<button class=${(r.h === oraSel ? "on" : "") + (r.prev && r.q == null ? " manca" : "")} disabled=${!r.prev} onClick=${() => setOra(r.h === oraSel ? null : r.h)} aria-label=${tra(r.h)}><i style=${{ height: 100 * r.prev / maxPrev + "%" }}><u style=${{ height: 100 * (r.q ?? 0) + "%" }}></u></i><span>${r.h % 3 === 0 || r.h === 5 ? r.h % 24 : ""}</span></button>`)}</div>
-      <p class="letto">${sel ? html`<strong>${tra(sel.h)[0].toUpperCase() + tra(sel.h).slice(1)}</strong>: da orario una corsa ogni ${ogni(sel.prev)}${sel.eff ? html`, effettiva una ogni ${ogni(sel.eff)} (${Math.round(100 * sel.q)}% delle corse con GPS)` : sel.q === 0 ? ", nessuna posizione GPS trasmessa" : ", non valutabile"}.` : "Tocca un'ora per leggere ogni quanti minuti passa il bus, da orario ed effettivamente."}</p>
-      <p class="nota">Grigio: corse previste. Colorato: corse con posizione GPS trasmessa.${ore.some((r) => r.prev && r.q == null) ? " Tratteggiato: ore senza dati." + (ggO.some((g) => !rif.meta[g].chiuso) ? " Le corse dopo le 23 dell'ultimo giorno arrivano la mattina seguente." : "") : t.ct > t.cs ? ` ${fmt(t.ct - t.cs, 0)} corse escluse per raccolta dati interrotta.` : ""}${gg.length > ggO.length ? ` ${gg.length - ggO.length} giorni esclusi perché manca l'orario ufficiale.` : ""}</p>
+      ${statico ? html`<table class="fasce"><thead><tr><th>Ora</th><th>Una corsa ogni (da orario)</th><th>Corse con GPS</th></tr></thead><tbody>${ore.filter((r) => r.prev).map((r) => html`<tr><td>${r.h % 24}-${(r.h + 1) % 24}</td><td>${ogni(r.prev)}</td><td>${r.q == null ? "–" : Math.round(100 * r.q) + "%"}</td></tr>`)}</tbody></table>` : html`<p class="letto">${sel ? html`<strong>${tra(sel.h)[0].toUpperCase() + tra(sel.h).slice(1)}</strong>: da orario una corsa ogni ${ogni(sel.prev)}${sel.eff ? html`, effettiva una ogni ${ogni(sel.eff)} (${Math.round(100 * sel.q)}% delle corse con GPS)` : sel.q === 0 ? ", nessuna posizione GPS trasmessa" : ", non valutabile"}.` : "Tocca un'ora per leggere ogni quanti minuti passa il bus, da orario ed effettivamente."}</p>`}
+      <p class="nota">Grigio: corse previste. Colorato: corse con posizione GPS trasmessa.${ore.some((r) => r.prev && r.q == null) ? " Tratteggiato: ore senza dati." + (ggO.some((g) => !rif.meta[g].chiuso) ? " Le corse dopo le 23 dell'ultimo giorno arrivano la mattina seguente." : "") : t.ct > t.cs ? ` ${fmt(t.ct - t.cs, 0)} corse escluse per raccolta dati interrotta.` : ""}${gg.length > ggO.length ? (gg.length - ggO.length === 1 ? " 1 giorno escluso perché manca l'orario ufficiale." : ` ${gg.length - ggO.length} giorni esclusi perché manca l'orario ufficiale.`) : ""}</p>
 `}
     ${t && t.hn >= 100 && !notte && html`<h2>Bus in coda e buchi</h2>
     <p class="grande">Il <strong>${Math.round(100 * t.hc / t.hn)}%</strong> dei bus arriva attaccato a quello prima. Il <strong>${Math.round(100 * t.hb / t.hn)}%</strong> arriva dopo un buco lungo almeno il doppio dell'intervallo previsto${t.hi ? html`; per un altro ${Math.round(100 * t.hi / t.hn)}% il buco non è certo, perché in mezzo c'erano passaggi senza GPS` : ""}.${buchi.d ? ` Il buco più lungo: ${buchi.d[0]} minuti, ${dataLunga(buchi.d[4])} dalle ${hhmm(buchi.d[2])}, alla fermata ${rif.fermate[buchi.d[1]]?.[0] || buchi.d[1]}.` : ""}</p>
     <p class="nota">Misurato a tutte le fermate della linea, dalle 6 alle 22.</p>`}
 
-    ${giorno && html`<div class="tit"><h2>Tutti i bus di ${dataLunga(giorno)}</h2><div class="scelte"><input type="date" id="giorno-orario" aria-label="Giorno" value=${iso(giorno)} min=${iso(rif.giorni[0])} max=${iso(ult)} onChange=${(e) => { const x = e.target.value.replaceAll("-", ""); if (rif.giorni.includes(x)) setG(x); }}/>
+    ${giorno && !statico && html`<div class="tit"><h2>Tutti i bus di ${dataLunga(giorno)}</h2><div class="scelte"><input type="date" id="giorno-orario" aria-label="Giorno" value=${iso(giorno)} min=${iso(rif.giorni[0])} max=${iso(ult)} onChange=${(e) => { const x = e.target.value.replaceAll("-", ""); if (rif.giorni.includes(x)) setG(x); }}/>
       ${scegliDir("direzione")}</div></div>
     <p class="nota">Ogni linea inclinata è un bus che scende lungo il percorso. Due linee vicine sono bus in coda, un vuoto largo è un buco nel servizio.</p>
     ${corse.d && corse.d.l === l ? html`<${Orario} dati=${corse.d} dir=${d} h0=${Math.max(7, orePresenti(giorno)[0])} h1=${Math.max(7, orePresenti(giorno)[0]) + 3} alt=${430}/>` : html`<div class="attesa">${corse.carica ? "Carico le corse…" : "Dettaglio delle corse non disponibile."}</div>`}`}
@@ -157,7 +158,12 @@ function Scheda({ l, chiudi, scegli, segna }) {
 }
 
 function Metodo({ chiudi }) {
-  return html`<div class="velo" onClick=${(e) => e.target === e.currentTarget && chiudi()}><div class="dialogo largo" role="dialog" aria-modal="true" aria-label="Dati e metodo"><button class="chiudi" aria-label="Chiudi" onClick=${chiudi}>×</button><h1>Dati e metodo</h1>
+  return html`<div class="velo" onClick=${(e) => e.target === e.currentTarget && chiudi()}><div class="dialogo largo" role="dialog" aria-modal="true" aria-label="Dati e metodo"><button class="chiudi" aria-label="Chiudi" onClick=${chiudi}>×</button><${TestoMetodo}/>
+    ${SITO?.pagine && html`<p class="nota"><a href="/metodo/">Questo testo su una pagina a sé, con i dati per linea da scaricare</a></p>`}</div></div>`;
+}
+/** Il testo di "Dati e metodo": nella finestra del sito e nella pagina /metodo/ scritta dalla build. */
+export function TestoMetodo() {
+  return html`<h1>Dati e metodo</h1>
     <p>Roma Servizi per la Mobilità pubblica la posizione dei bus e la sovrascrive di continuo. Questo sito la registra ogni 30 secondi, la confronta con l'orario ufficiale valido quel giorno e ogni mattina aggiunge la giornata precedente.</p>
     <h2>La funzione delle linee</h2><p>Dipende dalle corse previste per direzione tra le 7 e le 9 di un giorno feriale.</p><ul>${CLASSI.map((c) => html`<li><b>${c.nome}</b>: ${c.descr}.</li>`)}</ul>
     <h2>Previsto ed effettivo</h2><p>Una corsa prevista conta come effettuata se il suo bus ha trasmesso la posizione GPS. Quando la posizione non è trasmessa, la corsa può essere saltata oppure fatta da un bus che non trasmetteva: i dati non distinguono i due casi, quindi il risultato è una stima per difetto del servizio fatto. Sono escluse le ore in cui la raccolta si è interrotta.</p>
@@ -166,11 +172,10 @@ function Metodo({ chiudi }) {
     <h2>Bus in coda e buchi</h2><p>A ogni fermata, dalle 6 alle 22, si confronta il tempo tra un bus e il successivo con l'intervallo previsto dall'orario. In coda: il bus arriva entro un quarto dell'intervallo previsto. Buco: il bus arriva dopo almeno il doppio dell'intervallo previsto e almeno 10 minuti. Se in mezzo c'era un passaggio previsto senza GPS, il buco non è certo e viene contato a parte.</p>
     <h2>Preferenziali</h2><p>Per ogni tratto tra due fermate si confronta il tempo di viaggio di giorno, dalle 7 alle 20, con quello della sera, dalle 21 alle 23, senza contare le soste alle fermate. La differenza, moltiplicata per i bus che passano, è il tempo perso nel traffico. Contano solo i tratti in cui la strada ha almeno due corsie nel verso del bus e nessuna preferenziale, secondo OpenStreetMap. Una preferenziale non recupera per forza tutto quel tempo.</p>
     <h2>Giorni in archivio</h2><table class="tab"><thead><tr><th>Giorno</th><th>Ore</th><th>Corse con GPS</th><th>Orario</th></tr></thead><tbody>${[...rif.ind.giorni].reverse().map((d) => { const o = orePresenti(d.giorno); return html`<tr><td>${dataLunga(d.giorno)}</td><td class="n">${o[0]}–${o[1]}</td><td class="n">${fmt(d.corse_viste, 0)}</td><td>${d.orario ? "presente" : "mancante"}</td></tr>`; })}</tbody></table>
-    <h2>Fonti</h2><p>Orari e tempo reale: <a href="https://romamobilita.it">Roma Servizi per la Mobilità</a>. Popolazione: <a href="https://www.istat.it">ISTAT</a>, basi territoriali 2021. Mappa: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> tramite <a href="https://overturemaps.org">Overture Maps</a>. Sito indipendente, non è un servizio di Roma Capitale né dei gestori.</p></div></div>`;
+    <h2>Fonti</h2><p>Orari e tempo reale: <a href="https://romamobilita.it">Roma Servizi per la Mobilità</a>. Popolazione: <a href="https://www.istat.it">ISTAT</a>, basi territoriali 2021. Mappa: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> tramite <a href="https://overturemaps.org">Overture Maps</a>. Sito indipendente, non è un servizio di Roma Capitale né dei gestori.</p>`;
 }
 
-// Sul sito vero (window.SITO, scritto da build.mjs) gli indirizzi sono percorsi: /301, /municipio/15, /preferenziali.
-// Nell'anteprima restano dopo il cancelletto: #/linea/301.
+// Lettura dell'indirizzo: sul sito vero è un percorso (/301/, /municipio/15/, /preferenziali/), nell'anteprima sta dopo il cancelletto.
 const SITO = globalThis.SITO || null;
 const leggi = () => { let p = location.hash.replace(/^#\/?/, ""), m;
   if (!p && SITO) { p = location.pathname; try { p = decodeURIComponent(p); } catch {} p = p.replace(/^\/+|\/+$/g, ""); if (p && !p.includes("/") && !/^(preferenziali|linee|metodo)$/i.test(p)) p = "linea/" + p; }
@@ -179,25 +184,28 @@ const leggi = () => { let p = location.hash.replace(/^#\/?/, ""), m;
   if ((m = p.match(/^municipio\/(\d+)/i)) && +m[1] >= 1 && +m[1] <= 15) return { t: "mun", id: +m[1] };
   if ((m = p.match(/^preferenziali(?:\/(\d+))?/i))) return { t: "pref", id: m[1] && +m[1] >= 1 && +m[1] <= 15 ? +m[1] : null };
   return null; };
-const indirizzo = (r) => { const p = !r ? "" : r.t === "linea" ? encodeURIComponent(r.id) : r.t === "fermata" ? "fermata/" + r.id : r.t === "mun" ? "municipio/" + r.id : "preferenziali" + (r.id ? "/" + r.id : ""); return SITO ? "/" + p : "#/" + (r?.t === "linea" ? "linea/" : "") + p; };
+// il titolo della scheda del browser segue la vista aperta
+const intesta = (r) => { if (SITO) document.title = testata(r, rif.linee, { nomeFermata: r?.t === "fermata" ? rif.fermate[r.id]?.[0] : null }).titolo; };
 function App() {
   const [via, setVia] = useState(leggi), [intro, setIntro] = useState(() => !leggi()), [met, setMet] = useState(false), [lenti, setLenti] = useState([]), [fuoco, setFuoco] = useState(null), [vis, setVis] = useState([0, 1, 2, 3]);
   const l = via?.t === "linea" ? via.id : null, munAperto = via?.t === "mun" || via?.t === "pref" ? via.id : null, palo = via?.t === "fermata" ? via.id : null;
   const [largo, setLargo] = useState(() => matchMedia("(min-width:901px)").matches), [leg, setLeg] = useState(false);
   useEffect(() => { const q = matchMedia("(min-width:901px)"), f = () => setLargo(q.matches); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
-  useEffect(() => { const f = () => { const x = leggi(); setVia(x); if (x) setIntro(false); }; addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
-  const vai = (r) => { setVia(r); setIntro(false); setLenti([]); setFuoco(null); if (r?.t === "linea" && r.id[0] === "n") setVis((v) => v.includes(4) ? v : [...v, 4]); try { history.pushState(null, "", indirizzo(r)); } catch {} document.querySelector(".scheda")?.scrollTo?.(0, 0); };
+  useEffect(() => { const f = () => { const x = leggi(); setVia(x); intesta(x); if (x) setIntro(false); }; addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
+  const vai = (r) => { setVia(r); setIntro(false); setLenti([]); setFuoco(null); if (r?.t === "linea" && r.id[0] === "n") setVis((v) => v.includes(4) ? v : [...v, 4]); try { history.pushState(null, "", indirizzo(r)); } catch {} intesta(r); document.querySelector(".scheda")?.scrollTo?.(0, 0); };
   const scegli = (x) => vai(!x ? null : x.startsWith("fermata:") ? { t: "fermata", id: x.slice(8) } : { t: "linea", id: x }), apriMun = (m) => vai(m ? { t: "mun", id: m } : null), apriPref = (m) => vai({ t: "pref", id: m || null });
   const segna = (tratti, zoom) => { setLenti(tratti || []); setFuoco(zoom || null); };
   const Municipi = ({ id }) => html`<select id=${id} class="nav" aria-label="Scegli un municipio" value="" onChange=${(e) => e.target.value && apriMun(+e.target.value)}><option value="">Scegli un municipio</option>${ROM.slice(1).map((r, i) => html`<option value=${i + 1}>Municipio ${r}</option>`)}</select>`;
+  const [guasto, setGuasto] = useState(null);
+  useEffect(() => intesta(via), []);   // una fermata si apre dalla pagina di riserva, che ha il titolo della home
   return html`<div class=${"pagina" + (via ? " con-scheda" : "")}>
-    <div class="mapbox"><${MappaLinee} lenti=${lenti} fuoco=${palo ? [{ f: [palo, palo] }] : fuoco} punto=${palo} contorno=${munAperto} spenta=${!!via && !l && !palo} scelta=${l} scegli=${scegli} visibili=${vis} vista=${(intro ? 0 : 1) + (largo ? 2 : 0) + (via ? 4 : 0)} margini=${via ? { top: largo ? 30 : 50 } : largo ? { left: 300 } : { top: 170, bottom: 30 }}/>
-      <div class="insegna"><div class="banda"><a href="#/" onClick=${(e) => { e.preventDefault(); vai(null); }}>Roma con i mezzi</a><small>Giovanni Forti - Una città delle persone</small></div>
+    <div class="mapbox"><${MappaLinee} guasto=${setGuasto} lenti=${lenti} fuoco=${palo ? [{ f: [palo, palo] }] : fuoco} punto=${palo} contorno=${munAperto} spenta=${!!via && !l && !palo} scelta=${l} scegli=${scegli} visibili=${vis} vista=${(intro ? 0 : 1) + (largo ? 2 : 0) + (via ? 4 : 0)} margini=${via ? { top: largo ? 30 : 50 } : largo ? { left: 300 } : { top: 170, bottom: 30 }}/>
+      <div class="insegna"><div class="banda"><a href=${indirizzo(null)} onClick=${(e) => { e.preventDefault(); vai(null); }}>Roma con i mezzi</a><small>${FIRMA}</small></div>
         <div class="dentro"><${CercaLinea} scegli=${scegli} id="cerca-mappa" breve/>
         <div class="navi"><${Municipi} id="mun-mappa"/><button class="bot" onClick=${() => apriPref(null)}>Dove serve una preferenziale</button></div>
         ${!largo && !via && html`<button class="testo apri" aria-expanded=${leg} onClick=${() => setLeg(!leg)}>${leg ? "Chiudi la legenda" : "Legenda: cosa vogliono dire i colori"}</button>`}
         <div class=${"classi" + (largo || leg ? "" : " chiusa")}>${CLASSI.map((c, i) => html`<label><input type="checkbox" checked=${vis.includes(i)} onChange=${() => setVis((v) => v.includes(i) ? v.filter((x) => x !== i) : [...v, i].sort())}/><i style=${{ background: c.colore, height: Math.max(2, c.largh * 1.6) + "px" }}></i><span>${c.nome}<small>${c.descr}</small></span></label>`)}</div>
-        <button class=${"testo" + (largo || leg ? "" : " chiusa")} onClick=${() => setMet(true)}>Dati e metodo</button></div></div>
+        <button class=${"testo" + (largo || leg ? "" : " chiusa")} onClick=${() => setMet(true)}>Dati e metodo</button>${SITO?.pagine && html` <a class=${"testo tutte" + (largo || leg ? "" : " chiusa")} href="/linee/">Tutte le linee</a>`}</div></div>
       <a class="chi" href="https://giovanniforti.it" target="_blank" rel="noopener">Chi sono</a></div>
     ${l && html`<${Scheda} key=${l} l=${l} chiudi=${() => vai(null)} scegli=${scegli} segna=${segna}/>`}
     ${via?.t === "mun" && html`<${Municipio} key=${"m" + via.id} m=${via.id} apriLinea=${scegli} apriPref=${apriPref} segna=${segna} chiudi=${() => vai(null)}/>`}
@@ -205,10 +213,14 @@ function App() {
     ${via?.t === "pref" && html`<${Preferenziali} mun=${via.id} cambiaMun=${apriPref} apriLinea=${scegli} apriMun=${apriMun} segna=${segna} chiudi=${() => vai(null)}/>`}
     ${intro && html`<div class="velo"><div class="dialogo giallo" role="dialog" aria-modal="true" aria-labelledby="t-intro"><div class="banda"><b>Roma con i mezzi</b><small>Giovanni Forti - Una città delle persone</small></div>
       <h1 id="t-intro">Analizza la tua linea</h1><${CercaLinea} scegli=${scegli} id="cerca-intro" auto=${largo}/>
-      <h2 class="voce">Guarda il tuo municipio</h2><div class="romani">${ROM.slice(1).map((r, i) => html`<button onClick=${() => apriMun(i + 1)} aria-label=${"Municipio " + r}>${r}</button>`)}</div>
+      <h2 class="voce">Guarda il tuo municipio</h2><div class="romani">${ROM.slice(1).map((r, i) => html`<a href=${indirizzo({ t: "mun", id: i + 1 })} onClick=${(e) => { e.preventDefault(); apriMun(i + 1); }} aria-label=${"Municipio " + r}>${r}</a>`)}</div>
       <h2 class="voce">Tutta la città</h2><div class="due"><button class="bot grande" onClick=${() => apriPref(null)}>Dove serve una preferenziale</button><button class="bot grande chiaro" onClick=${() => setIntro(false)}>Esplora la mappa</button></div></div></div>`}
-    ${met && html`<${Metodo} chiudi=${() => setMet(false)}/>`}</div>`;
+    ${met && html`<${Metodo} chiudi=${() => setMet(false)}/>`}
+    ${guasto && html`<p class="avviso senza-mappa">${guasto}</p>`}</div>`;
 }
-const app = document.getElementById("app");
-const entra = () => avvia().then(() => (app.textContent = "", render(html`<${App}/>`, app))).catch((e) => { console.error(e); app.textContent = "Non riesco a caricare i dati. Ricarica la pagina tra poco."; });
-if (SITO?.impronta && !aperta(SITO)) { app.textContent = ""; render(html`<${Porta} sito=${SITO} entra=${() => { render(null, app); app.textContent = "Carico i dati dei bus…"; entra(); }}/>`, app); } else entra();
+// Nella build (pre.js) questo file si carica senza pagina: lì servono solo i componenti esportati.
+const app = globalThis.document?.getElementById("app");
+const entra = () => avvia().then(() => (app.textContent = "", render(html`<${App}/>`, app))).catch((e) => { console.error(e); const m = "Non riesco a caricare i dati. Ricarica la pagina tra poco.";
+  // se la pagina ha già il suo testo scritto dalla build, resta: si aggiunge solo l'avviso
+  if (app.querySelector(".statica")) { const p = document.createElement("p"); p.className = "avviso"; p.textContent = m; app.prepend(p); } else app.textContent = m; });
+if (!app) {} else if (SITO?.impronta && !aperta(SITO)) { app.textContent = ""; render(html`<${Porta} sito=${SITO} entra=${() => { render(null, app); app.textContent = "Carico i dati dei bus…"; entra(); }}/>`, app); } else entra();

@@ -33,12 +33,12 @@ const spess = (k) => ["interpolate", ["exponential", 1.5], ["zoom"], 9, ["*", 0.
 
 /** Tutte le linee, spesse e scure secondo la loro funzione. scelta: linea evidenziata; visibili: classi accese. */
 const CENTRO = [[12.33, 41.78], [12.68, 42.02]];   // dentro e attorno al raccordo: dove stanno quasi tutte le linee
-export function MappaLinee({ scelta, scegli, visibili, margini, lenti = [], vista = 0, fuoco = null, contorno = null, spenta = false, punto = null }) {
+export function MappaLinee({ scelta, scegli, visibili, margini, lenti = [], vista = 0, fuoco = null, contorno = null, spenta = false, punto = null, guasto }) {
   const div = useRef(), st = useRef({}), [pronta, setP] = useState(false), [err, setErr] = useState(null);
   st.current.scegli = scegli; st.current.margini = margini;
   useEffect(() => {
     let m; try { m = new ml.Map({ container: div.current, style: stile(), bounds: ROMA, fitBoundsOptions: { padding: 10 }, minZoom: 8.5, maxZoom: 17, maxBounds: [[11.7, 41.35], [13.4, 42.45]], attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, locale: { "NavigationControl.ZoomIn": "Ingrandisci", "NavigationControl.ZoomOut": "Riduci" } }); }
-    catch (e) { setErr("Il browser non riesce a disegnare la mappa (WebGL non disponibile)."); return; }
+    catch (e) { const m = "Il browser non riesce a disegnare la mappa (WebGL non disponibile)."; guasto ? guasto(m) : setErr(m); return; }
     st.current.m = m; m.touchZoomRotate.disableRotation();
     m.addControl(new ml.NavigationControl({ showCompass: false }), "bottom-left");
     const pop = new ml.Popup({ closeButton: false, closeOnClick: false, className: "popm", maxWidth: "280px" });
