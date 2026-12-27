@@ -173,7 +173,7 @@ function Metodo({ chiudi }) {
 // Nell'anteprima restano dopo il cancelletto: #/linea/301.
 const SITO = globalThis.SITO || null;
 const leggi = () => { let p = location.hash.replace(/^#\/?/, ""), m;
-  if (!p && SITO) { p = location.pathname; try { p = decodeURIComponent(p); } catch {} p = p.replace(/^\/+|\/+$/g, ""); if (p && !p.includes("/")) p = "linea/" + p; }
+  if (!p && SITO) { p = location.pathname; try { p = decodeURIComponent(p); } catch {} p = p.replace(/^\/+|\/+$/g, ""); if (p && !p.includes("/") && !/^(preferenziali|linee|metodo)$/i.test(p)) p = "linea/" + p; }
   if ((m = p.match(/^linea\/([^?/]+)/i))) { let l = m[1]; try { l = decodeURIComponent(l); } catch {} l = rif.linee[l] ? l : Object.keys(rif.linee).find((k) => k.toLowerCase() === l.toLowerCase()); return l ? { t: "linea", id: l } : null; }
   if ((m = p.match(/^fermata\/([^?/]+)/i)) && rif.fermate[m[1]]) return { t: "fermata", id: m[1] };
   if ((m = p.match(/^municipio\/(\d+)/i)) && +m[1] >= 1 && +m[1] <= 15) return { t: "mun", id: +m[1] };

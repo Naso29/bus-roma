@@ -84,6 +84,18 @@ SIGLE = {"FS", "FL", "MA", "MB", "MC", "GRA", "FR", "RM", "INPS", "ATAC", "RAI",
 MINUSCOLE = {"di", "del", "della", "dello", "dei", "degli", "delle", "da", "dal", "e", "a", "al", "alla", "in", "il", "la", "le", "lo", "d", "de"}
 
 
+FESTE = {"0101", "0106", "0425", "0501", "0602", "0629", "0815", "1004", "1101", "1208", "1225", "1226"}   # le stesse di web/src/dati.js
+
+
+def festivo(giorno):
+    """Domenica, festa nazionale, patrono di Roma o lunedì dell'Angelo: quel giorno vale l'orario festivo."""
+    d = pd.Timestamp(giorno)
+    a = d.year; G = a % 19; C = a // 100; H = (C - C // 4 - (8 * C + 13) // 25 + 19 * G + 15) % 30
+    I = H - (H // 28) * (1 - (29 // (H + 1)) * ((21 - G) // 11)); J = (a + a // 4 + I + 2 - C + C // 4) % 7; Lq = I - J
+    m = 3 + (Lq + 40) // 44; pasqua = pd.Timestamp(a, m, Lq + 28 - 31 * (m // 4))
+    return d.dayofweek == 6 or d.strftime("%m%d") in FESTE or d.normalize() == pasqua + pd.Timedelta(days=1)
+
+
 def bello(s):
     """I nomi del GTFS sono tutti maiuscoli: 'P.ZA CAVOUR' -> 'P.za Cavour'."""
     k = [0]
@@ -380,14 +392,22 @@ def elabora(giorno, arch, gtfs, geo, out):
     a_, b_ = alb.query(shapely.points(fx, fy), predicate="dwithin", distance=300)
     vic = pd.DataFrame({"l": ferm.l.to_numpy()[a_], "q": b_}).drop_duplicates(); popl = pd.Series(pz["pop"][vic.q.to_numpy()]).groupby(vic.l.to_numpy()).sum()
     popm = pd.Series(pz["pop"][vic.q.to_numpy()]).groupby([vic.l.to_numpy(), pz["mun"][vic.q.to_numpy()]]).sum()   # residenti serviti per municipio
-    feriale = pd.Timestamp(giorno).dayofweek < 5 and prog
+    # un festivo infrasettimanale ha l'orario della domenica: il 25/12/2026, venerdì, aveva abbassato la frequenza di quasi tutte le linee
+    feriale = pd.Timestamp(giorno).dayofweek < 5 and not festivo(giorno) and prog
+    vecchie = json.loads((rif / "linee.json").read_text()) if (rif / "linee.json").exists() else {}
+    # rete di sicurezza: se in un feriale le corse all'ora di punta crollano rispetto ai valori già salvati (orario ridotto
+    # non previsto qui sopra), la funzione delle linee non si tocca
+    if feriale and vecchie:
+        com = [l for l in linee if l in pun.index and vecchie.get(l, {}).get("punta")]
+        prima, ora = sum(vecchie[l]["punta"] for l in com), float(np.nansum([pun[l] for l in com]))
+        if com and ora < 0.7 * prima:
+            print(f"ATTENZIONE {giorno}: corse all'ora di punta {ora:.0f} contro {prima:.0f} già salvate: tengo i valori di prima"); feriale = False
     if feriale:   # residenti con una fermata entro 300 m, e con una fermata di una linea da almeno 4 corse l'ora all'ora di punta
         mun_ = pz["mun"]; tutti = np.bincount(mun_, weights=pz["pop"], minlength=16)
         def somma(qq): q_ = np.unique(qq); return np.bincount(mun_[q_], weights=pz["pop"][q_], minlength=16)
         freq_ = {L[l] for l in linee if l in pun.index and np.nan_to_num(pun[l]) >= 4}
         vicini, frequenti = somma(vic.q.to_numpy()), somma(vic.q.to_numpy()[vic.l.isin(freq_).to_numpy()])
         (rif / "municipi.json").write_text(json.dumps({str(i): {"pop": int(round(tutti[i], -1)), "vicino": int(round(vicini[i], -1)), "frequente": int(round(frequenti[i], -1))} for i in range(1, 16)}))
-    vecchie = json.loads((rif / "linee.json").read_text()) if (rif / "linee.json").exists() else {}
     def profilo(l):
         o = {"gestore": gest.get(l, ""), "capolinea": cap.get(l, {})}
         v = vecchie.get(l, {})

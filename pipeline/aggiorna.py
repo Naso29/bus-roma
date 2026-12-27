@@ -18,7 +18,7 @@ import requests
 sys.path.insert(0, str(Path(__file__).parent))
 import aggrega
 
-VERSIONE = 2    # cresce quando l'elaborazione produce file nuovi: i giorni già fatti con una versione vecchia si rifanno (2 = vetture.json)
+VERSIONE = 3    # cresce quando l'elaborazione cambia: i giorni già fatti con una versione vecchia si rifanno (2 = vetture.json, 3 = festivi infrasettimanali)
 
 
 def segreto(nome):
