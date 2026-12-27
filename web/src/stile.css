@@ -191,3 +191,6 @@ td,.conti dd,.voci li b,.ore span,.tip,svg text{font-variant-numeric:tabular-num
 .periodi>button{height:auto;min-height:34px;padding-top:3px;padding-bottom:3px}
 /* sul telefono menu e pulsante stanno affiancati se entrano, altrimenti uno sotto l'altro */
 @media(max-width:900px){.navi{display:flex;flex-wrap:wrap}.navi select,.navi .bot{flex:1 1 auto;width:auto;max-width:100%}}
+/* link al sito di Giovanni Forti, in alto a destra sulla mappa; sul telefono la fascia col nome gli lascia il posto */
+.chi{position:absolute;z-index:2;top:14px;right:14px;display:flex;align-items:center;min-height:40px;padding:4px 12px;background:#fff;border:1.5px solid #111;color:#111;font-family:var(--titoli);font-weight:700;font-size:20px;line-height:1.1;letter-spacing:.01em;text-decoration:none;white-space:nowrap;box-shadow:0 2px 6px #0003}.chi:hover{background:#111;color:#fff}
+@media(max-width:900px){.chi{top:8px;right:8px;font-size:19px;padding:4px 10px}.pagina:not(.con-scheda) .insegna .banda{max-width:calc(100% - 84px)}}

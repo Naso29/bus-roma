@@ -197,7 +197,8 @@ function App() {
         <div class="navi"><${Municipi} id="mun-mappa"/><button class="bot" onClick=${() => apriPref(null)}>Dove serve una preferenziale</button></div>
         ${!largo && !via && html`<button class="testo apri" aria-expanded=${leg} onClick=${() => setLeg(!leg)}>${leg ? "Chiudi la legenda" : "Legenda: cosa vogliono dire i colori"}</button>`}
         <div class=${"classi" + (largo || leg ? "" : " chiusa")}>${CLASSI.map((c, i) => html`<label><input type="checkbox" checked=${vis.includes(i)} onChange=${() => setVis((v) => v.includes(i) ? v.filter((x) => x !== i) : [...v, i].sort())}/><i style=${{ background: c.colore, height: Math.max(2, c.largh * 1.6) + "px" }}></i><span>${c.nome}<small>${c.descr}</small></span></label>`)}</div>
-        <button class=${"testo" + (largo || leg ? "" : " chiusa")} onClick=${() => setMet(true)}>Dati e metodo</button></div></div></div>
+        <button class=${"testo" + (largo || leg ? "" : " chiusa")} onClick=${() => setMet(true)}>Dati e metodo</button></div></div>
+      <a class="chi" href="https://giovanniforti.it" target="_blank" rel="noopener">Chi sono</a></div>
     ${l && html`<${Scheda} key=${l} l=${l} chiudi=${() => vai(null)} scegli=${scegli} segna=${segna}/>`}
     ${via?.t === "mun" && html`<${Municipio} key=${"m" + via.id} m=${via.id} apriLinea=${scegli} apriPref=${apriPref} segna=${segna} chiudi=${() => vai(null)}/>`}
     ${palo && html`<${Fermata} key=${"f" + palo} id=${palo} apri=${scegli} chiudi=${() => vai(null)}/>`}
