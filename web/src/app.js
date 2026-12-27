@@ -38,7 +38,7 @@ function CercaLinea({ scegli, id, auto, breve }) {
   const linee = t.length < 2 ? (esatta ? [esatta] : []) : [...rif.nomiLinee.filter((l) => norm(l).startsWith(t)), ...rif.nomiLinee.filter((l) => !norm(l).startsWith(t) && (norm(l).includes(t) || (t.length > 2 && norm(capo(l)).includes(t))))].slice(0, 6);
   const ferm = trovaFermate(t, idx), ris = [...linee.slice(0, ferm.length ? 4 : 6).map((l) => ({ l })), ...ferm.map((f) => ({ f }))];
   const vai = (r) => { if (r) { setQ(""); scegli(r.l || "fermata:" + r.f.id); } };
-  return html`<div class="cerca"><input id=${id} ref=${ref} type="search" inputmode="search" autocomplete="off" placeholder=${breve ? "Cerca una linea o una fermata" : "Linea o fermata, per esempio 913"} aria-label="Numero della linea, oppure nome o numero della fermata" value=${q}
+  return html`<div class="cerca"><input id=${id} ref=${ref} type="search" inputmode="search" autocomplete="off" placeholder=${breve ? "Cerca una linea o una fermata" : "Linea o fermata, es. 913"} aria-label="Numero della linea, oppure nome o numero della fermata" value=${q}
       onInput=${(e) => { setQ(e.target.value); setI(0); }} onKeyDown=${(e) => { if (e.key === "Enter") vai(ris[i] || (esatta && { l: esatta })); else if (e.key === "ArrowDown") { e.preventDefault(); setI(Math.min(i + 1, ris.length - 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setI(Math.max(i - 1, 0)); } }}/>
     ${t && html`<div class="lista" role="listbox">${ris.map((r, k) => r.l
         ? html`<button key=${r.l} role="option" aria-selected=${k === i} class=${k === i ? "on" : ""} onClick=${() => vai(r)}><b class=${"targa" + (r.l[0] === "n" ? " notte" : "")}>${r.l}</b><em>${capo(r.l)}</em></button>`
